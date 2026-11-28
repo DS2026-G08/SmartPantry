@@ -16,6 +16,12 @@ public class PantryItemDto : EntityDto<Guid>
     public decimal? Quantity { get; set; }
     public string? Unit { get; set; }
 
+    /// <summary>RF-13: estado de vencimiento calculado con la regla del worker (umbral de 3 días).</summary>
+    public ExpirationStatus ExpirationStatus { get; set; }
+
+    /// <summary>Días hasta el vencimiento (0 = hoy, negativo = vencido). Null si no tiene fecha o está consumido.</summary>
+    public int? DaysUntilExpiration { get; set; }
+
     /// <summary>
     /// RF-12: advertencia activa del ítem según las preferencias (Match o NotVerifiable). Es null si no
     /// hay advertencia o si el usuario apagó "Mostrar alertas".
