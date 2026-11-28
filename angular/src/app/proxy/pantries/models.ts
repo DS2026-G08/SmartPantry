@@ -31,6 +31,7 @@ export interface PantryItemDto extends EntityDto<string> {
   expirationStatus?: ExpirationStatus;
   daysUntilExpiration?: number | null;
   preferenceWarning?: PreferenceEvaluationDto | null;
+  note?: string | null;
 }
 
 export interface UpdatePantryItemDto {
