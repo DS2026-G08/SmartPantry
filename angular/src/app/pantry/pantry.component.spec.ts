@@ -4,7 +4,13 @@ import { LocalizationPipe } from '@abp/ng.core';
 import { CoreTestingModule, LocalizationPipe as MockLocalizationPipe } from '@abp/ng.core/testing';
 import { Confirmation, ConfirmationService, ToasterService } from '@abp/ng.theme.shared';
 import { ThemeSharedTestingModule } from '@abp/ng.theme.shared/testing';
-import { PantryItemDto, PantryItemService, PantryItemStatus } from '../proxy/pantries';
+import {
+  ExpirationStatus,
+  PantryExpirationSummaryDto,
+  PantryItemDto,
+  PantryItemService,
+  PantryItemStatus,
+} from '../proxy/pantries';
 import { PreferenceEvaluationStatus } from '../proxy/preferences';
 import { PantryComponent } from './pantry.component';
 
@@ -34,6 +40,14 @@ describe('PantryComponent', () => {
     expirationDate: null,
     quantity: null,
     unit: null,
+  };
+
+  const emptySummary: PantryExpirationSummaryDto = {
+    expiredCount: 0,
+    expiringSoonCount: 0,
+    okCount: 2,
+    noExpirationDateCount: 1,
+    thresholdDays: 3,
   };
 
   function setup() {
@@ -66,7 +80,9 @@ describe('PantryComponent', () => {
       'update',
       'consume',
       'delete',
+      'getExpirationSummary',
     ]);
+    pantryItemService.getExpirationSummary.and.returnValue(of(emptySummary));
     confirmation = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['warn']);
     toaster = jasmine.createSpyObj<ToasterService>('ToasterService', ['success']);
   });
@@ -264,5 +280,130 @@ describe('PantryComponent', () => {
 
     expect(pantryItemService.consume).toHaveBeenCalledWith('item-1');
     expect(toaster.success).toHaveBeenCalledWith('::Pantry:ItemConsumed');
+  });
+
+  // RF-13: vencidos y próximos a vencer. El estado lo calcula el servidor con la regla del worker.
+  const expiredYogurt: PantryItemDto = {
+    ...milk,
+    id: 'item-3',
+    productName: 'Yogur',
+    expirationStatus: ExpirationStatus.Expired,
+    daysUntilExpiration: -2,
+  };
+
+  const expiringCream: PantryItemDto = {
+    ...milk,
+    id: 'item-4',
+    productName: 'Crema',
+    expirationStatus: ExpirationStatus.ExpiringSoon,
+    daysUntilExpiration: 0,
+  };
+
+  it('marca los ítems vencidos y los próximos a vencer, y no los demás (RF-13)', () => {
+    pantryItemService.getList.and.returnValue(
+      of({
+        items: [expiredYogurt, expiringCream, { ...rice, expirationStatus: ExpirationStatus.NoExpirationDate }],
+        totalCount: 3,
+      }),
+    );
+    setup();
+
+    const rows = fixture.nativeElement.querySelectorAll('[data-test="pantry-item"]');
+    expect(rows[0].querySelector('[data-test="pantry-expired"]')?.textContent).toContain(
+      '::Pantry:Expiration:ExpiredDaysAgo',
+    );
+    expect(rows[0].classList).toContain('pantry-item--expired');
+    expect(rows[1].querySelector('[data-test="pantry-expiring"]')?.textContent).toContain(
+      '::Pantry:Expiration:ExpiresToday',
+    );
+    expect(rows[1].classList).toContain('pantry-item--expiring');
+    expect(rows[2].querySelector('[data-test="pantry-expired"], [data-test="pantry-expiring"]')).toBeNull();
+  });
+
+  it('elige el texto de vencimiento según los días que informa el servidor', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [], totalCount: 0 }));
+    setup();
+
+    const expiring = (days: number) =>
+      component.expirationBadge({ ...milk, expirationStatus: ExpirationStatus.ExpiringSoon, daysUntilExpiration: days });
+    const expired = (days: number) =>
+      component.expirationBadge({ ...milk, expirationStatus: ExpirationStatus.Expired, daysUntilExpiration: days });
+
+    expect(expiring(0)?.key).toBe('::Pantry:Expiration:ExpiresToday');
+    expect(expiring(1)?.key).toBe('::Pantry:Expiration:ExpiresTomorrow');
+    expect(expiring(3)).toEqual(
+      jasmine.objectContaining({ key: '::Pantry:Expiration:ExpiresInDays', param: '3', css: 'text-bg-warning' }),
+    );
+    expect(expired(-1)?.key).toBe('::Pantry:Expiration:ExpiredYesterday');
+    expect(expired(-5)).toEqual(
+      jasmine.objectContaining({ key: '::Pantry:Expiration:ExpiredDaysAgo', param: '5', css: 'text-bg-danger' }),
+    );
+    // Sin fecha, consumido o fuera del umbral: no hay etiqueta.
+    expect(component.expirationBadge({ ...rice, expirationStatus: ExpirationStatus.NoExpirationDate })).toBeUndefined();
+    expect(
+      component.expirationBadge({ ...milk, expirationStatus: ExpirationStatus.Ok, daysUntilExpiration: 10 }),
+    ).toBeUndefined();
+    expect(
+      component.expirationBadge({ ...milk, expirationStatus: ExpirationStatus.NotApplicable, daysUntilExpiration: null }),
+    ).toBeUndefined();
+  });
+
+  it('muestra el resumen de vencidos y por vencer', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [expiredYogurt, expiringCream], totalCount: 2 }));
+    pantryItemService.getExpirationSummary.and.returnValue(
+      of({ ...emptySummary, expiredCount: 1, expiringSoonCount: 1 }),
+    );
+    setup();
+
+    expect(pantryItemService.getExpirationSummary).toHaveBeenCalledWith({ skipHandleError: true });
+    expect(query('pantry-summary-expired')?.textContent).toContain('::Pantry:Summary:Expired');
+    expect(query('pantry-summary-expiring')?.textContent).toContain('::Pantry:Summary:ExpiringSoon');
+    expect(query('pantry-summary-all-good')).toBeNull();
+  });
+
+  it('indica que nada vence pronto cuando el resumen no tiene vencidos ni por vencer', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milk, rice], totalCount: 2 }));
+    setup();
+
+    expect(query('pantry-summary-all-good')?.textContent).toContain('::Pantry:Summary:NothingExpiring');
+    expect(query('pantry-summary-expired')).toBeNull();
+  });
+
+  it('oculta el resumen si falla, sin afectar la lista', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milk], totalCount: 1 }));
+    pantryItemService.getExpirationSummary.and.returnValue(throwError(() => new Error('500')));
+    setup();
+
+    expect(query('pantry-summary')).toBeNull();
+    expect(component.state()).toBe('loaded');
+    expect(query('pantry-items')).not.toBeNull();
+  });
+
+  it('pide sólo los vencidos o por vencer al activar el filtro y comunica si no hay', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milk], totalCount: 1 }));
+    setup();
+
+    pantryItemService.getList.and.returnValue(of({ items: [], totalCount: 0 }));
+    const toggle = query('pantry-only-expiring') as HTMLInputElement;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(pantryItemService.getList.calls.mostRecent().args[0].onlyExpiring).toBeTrue();
+    expect(component.list.page).toBe(0);
+    expect(query('pantry-empty-expiring')?.textContent).toContain('::Pantry:EmptyExpiring');
+    expect(query('pantry-empty')).toBeNull();
+    // Con el filtro activo, "Mostrar consumidos" no aplica.
+    expect((fixture.nativeElement.querySelector('#pantry-include-consumed') as HTMLInputElement).disabled).toBeTrue();
+  });
+
+  it('actualiza el resumen cada vez que se recarga la lista', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milk], totalCount: 1 }));
+    pantryItemService.consume.and.returnValue(of({ ...milk, status: PantryItemStatus.Consumed }));
+    setup();
+
+    component.consume(milk);
+
+    expect(pantryItemService.getExpirationSummary).toHaveBeenCalledTimes(2);
   });
 });
