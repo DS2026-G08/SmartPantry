@@ -27,4 +27,7 @@ public class PantryItemDto : EntityDto<Guid>
     /// hay advertencia o si el usuario apagó "Mostrar alertas".
     /// </summary>
     public PreferenceEvaluationDto? PreferenceWarning { get; set; }
+
+    /// <summary>RF-14: nota privada del usuario actual sobre el producto; null si no escribió una.</summary>
+    public string? Note { get; set; }
 }

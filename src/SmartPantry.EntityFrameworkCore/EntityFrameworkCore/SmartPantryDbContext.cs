@@ -16,6 +16,7 @@ using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using SmartPantry.Pantries;
 using SmartPantry.Preferences;
+using SmartPantry.ProductNotes;
 using SmartPantry.Products;
 
 namespace SmartPantry.EntityFrameworkCore;
@@ -41,6 +42,8 @@ public class SmartPantryDbContext :
     public DbSet<DietaryPreference> DietaryPreferences { get; set; } = null!;
 
     public DbSet<PreferenceWarning> PreferenceWarnings { get; set; } = null!;
+
+    public DbSet<ProductNote> ProductNotes { get; set; } = null!;
 
     #region Entities from the modules
 
@@ -240,6 +243,29 @@ public class SmartPantryDbContext :
             b.Property(x => x.MatchedIngredients)
                 .IsRequired()
                 .HasMaxLength(DietaryPreferenceConsts.MaxWatchedIngredientsLength);
+        });
+
+        // Parte 4: notas privadas sobre productos de la despensa (RF-14)
+        builder.Entity<ProductNote>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "ProductNotes", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Text)
+                .IsRequired()
+                .HasMaxLength(ProductNoteConsts.MaxTextLength);
+
+            // Clave lógica: una sola nota por usuario y producto. También sirve para buscar
+            // las notas del usuario actual al listar la despensa.
+            b.HasIndex(x => new { x.OwnerId, x.ProductId })
+                .IsUnique();
+
+            // Si el producto se elimina del catálogo, sus notas ya no tienen sentido.
+            b.HasOne<Product>()
+                .WithMany()
+                .HasForeignKey(x => x.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

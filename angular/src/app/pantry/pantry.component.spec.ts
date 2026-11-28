@@ -12,6 +12,7 @@ import {
   PantryItemStatus,
 } from '../proxy/pantries';
 import { PreferenceEvaluationStatus } from '../proxy/preferences';
+import { ProductNoteService } from '../proxy/product-notes';
 import { PantryComponent } from './pantry.component';
 
 // El servicio del proxy se reemplaza por un mock: las pruebas no dependen de la red.
@@ -19,6 +20,7 @@ describe('PantryComponent', () => {
   let fixture: ComponentFixture<PantryComponent>;
   let component: PantryComponent;
   let pantryItemService: jasmine.SpyObj<PantryItemService>;
+  let productNoteService: jasmine.SpyObj<ProductNoteService>;
   let confirmation: jasmine.SpyObj<ConfirmationService>;
   let toaster: jasmine.SpyObj<ToasterService>;
 
@@ -55,6 +57,7 @@ describe('PantryComponent', () => {
       imports: [CoreTestingModule.withConfig(), ThemeSharedTestingModule.withConfig(), PantryComponent],
       providers: [
         { provide: PantryItemService, useValue: pantryItemService },
+        { provide: ProductNoteService, useValue: productNoteService },
         { provide: ConfirmationService, useValue: confirmation },
         { provide: ToasterService, useValue: toaster },
       ],
@@ -83,6 +86,7 @@ describe('PantryComponent', () => {
       'getExpirationSummary',
     ]);
     pantryItemService.getExpirationSummary.and.returnValue(of(emptySummary));
+    productNoteService = jasmine.createSpyObj<ProductNoteService>('ProductNoteService', ['update', 'delete']);
     confirmation = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['warn']);
     toaster = jasmine.createSpyObj<ToasterService>('ToasterService', ['success']);
   });
@@ -405,5 +409,120 @@ describe('PantryComponent', () => {
     component.consume(milk);
 
     expect(pantryItemService.getExpirationSummary).toHaveBeenCalledTimes(2);
+  });
+
+  // RF-14: notas privadas. La nota es del producto para el usuario actual.
+  const milkWithNote: PantryItemDto = { ...milk, productId: 'product-1', note: 'comprar descremada' };
+
+  it('muestra la nota del producto como texto, sin interpretar HTML (RF-14)', () => {
+    pantryItemService.getList.and.returnValue(
+      of({ items: [{ ...milkWithNote, note: '<b>no volver a comprar</b>' }, rice], totalCount: 2 }),
+    );
+    setup();
+
+    const rows = fixture.nativeElement.querySelectorAll('[data-test="pantry-item"]');
+    const note = rows[0].querySelector('[data-test="pantry-note"]') as HTMLElement;
+    expect(note.textContent).toContain('<b>no volver a comprar</b>');
+    expect(note.querySelector('b')).toBeNull();
+    expect(rows[0].querySelector('[data-test="pantry-note-button"]')?.textContent).toContain('::Note:Edit');
+    // Sin nota: no se muestra nada y el botón invita a agregarla.
+    expect(rows[1].querySelector('[data-test="pantry-note"]')).toBeNull();
+    expect(rows[1].querySelector('[data-test="pantry-note-button"]')?.textContent).toContain('::Note:Add');
+  });
+
+  it('abre el modal con la nota precargada y cuenta los caracteres', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    setup();
+
+    component.openNote(milkWithNote);
+
+    expect(component.isNoteModalOpen()).toBeTrue();
+    expect(component.noteForm.controls.text.value).toBe('comprar descremada');
+    expect(component.noteLength()).toBe('comprar descremada'.length);
+  });
+
+  it('no llama al servidor si la nota supera el largo máximo', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    setup();
+
+    component.openNote(milkWithNote);
+    component.noteForm.controls.text.setValue('a'.repeat(1001));
+    component.saveNote();
+
+    expect(component.noteForm.controls.text.hasError('maxlength')).toBeTrue();
+    expect(productNoteService.update).not.toHaveBeenCalled();
+  });
+
+  it('guarda la nota recortada con el proxy y actualiza la lista', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milk], totalCount: 1 }));
+    productNoteService.update.and.returnValue(of({ productId: 'product-1', text: 'sin TACC' }));
+    setup();
+
+    component.openNote({ ...milk, productId: 'product-1' });
+    component.noteForm.controls.text.setValue('  sin TACC  ');
+    component.saveNote();
+
+    expect(productNoteService.update).toHaveBeenCalledWith('product-1', { text: 'sin TACC' });
+    expect(component.isNoteModalOpen()).toBeFalse();
+    expect(component.isSavingNote()).toBeFalse();
+    expect(toaster.success).toHaveBeenCalledWith('::Note:Saved');
+    expect(pantryItemService.getList).toHaveBeenCalledTimes(2);
+  });
+
+  it('guardar la nota vacía la borra', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    productNoteService.update.and.returnValue(of({ productId: 'product-1', text: null }));
+    setup();
+
+    component.openNote(milkWithNote);
+    component.noteForm.controls.text.setValue('   ');
+    component.saveNote();
+
+    expect(productNoteService.update).toHaveBeenCalledWith('product-1', { text: null });
+    expect(toaster.success).toHaveBeenCalledWith('::Note:Deleted');
+  });
+
+  it('mantiene el modal abierto con lo escrito si el servidor rechaza la nota', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    productNoteService.update.and.returnValue(throwError(() => new Error('400')));
+    setup();
+
+    component.openNote(milkWithNote);
+    component.noteForm.controls.text.setValue('nota nueva');
+    component.saveNote();
+
+    expect(component.isNoteModalOpen()).toBeTrue();
+    expect(component.isSavingNote()).toBeFalse();
+    expect(component.noteForm.controls.text.value).toBe('nota nueva');
+  });
+
+  it('pide confirmación antes de borrar la nota y no llama al servidor si se cancela', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    confirmation.warn.and.returnValue(of(Confirmation.Status.reject));
+    setup();
+
+    component.openNote(milkWithNote);
+    component.deleteNote();
+
+    expect(confirmation.warn).toHaveBeenCalledWith('::Note:DeleteConfirmation', '::Pantry:AreYouSure', {
+      messageLocalizationParams: ['Leche'],
+    });
+    expect(productNoteService.delete).not.toHaveBeenCalled();
+    expect(component.isNoteModalOpen()).toBeTrue();
+  });
+
+  it('borra la nota al confirmar y actualiza la lista', () => {
+    pantryItemService.getList.and.returnValue(of({ items: [milkWithNote], totalCount: 1 }));
+    productNoteService.delete.and.returnValue(of(undefined));
+    confirmation.warn.and.returnValue(of(Confirmation.Status.confirm));
+    setup();
+
+    component.openNote(milkWithNote);
+    component.deleteNote();
+
+    expect(productNoteService.delete).toHaveBeenCalledWith('product-1');
+    expect(component.isNoteModalOpen()).toBeFalse();
+    expect(toaster.success).toHaveBeenCalledWith('::Note:Deleted');
+    expect(pantryItemService.getList).toHaveBeenCalledTimes(2);
   });
 });
