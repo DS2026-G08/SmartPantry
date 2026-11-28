@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Preferences;
+using SmartPantry.ProductNotes;
 using SmartPantry.Products;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
@@ -25,19 +26,22 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
     private readonly IRepository<DietaryPreference, Guid> _preferenceRepository;
     private readonly IRepository<PreferenceWarning, Guid> _preferenceWarningRepository;
     private readonly PreferenceWarningManager _preferenceWarningManager;
+    private readonly IRepository<ProductNote, Guid> _noteRepository;
 
     public PantryItemAppService(
         IRepository<Pantry, Guid> pantryRepository,
         IRepository<Product, Guid> productRepository,
         IRepository<DietaryPreference, Guid> preferenceRepository,
         IRepository<PreferenceWarning, Guid> preferenceWarningRepository,
-        PreferenceWarningManager preferenceWarningManager)
+        PreferenceWarningManager preferenceWarningManager,
+        IRepository<ProductNote, Guid> noteRepository)
     {
         _pantryRepository = pantryRepository;
         _productRepository = productRepository;
         _preferenceRepository = preferenceRepository;
         _preferenceWarningRepository = preferenceWarningRepository;
         _preferenceWarningManager = preferenceWarningManager;
+        _noteRepository = noteRepository;
     }
 
     public async Task<PagedResultDto<PantryItemDto>> GetListAsync(GetPantryItemListDto input)
@@ -86,6 +90,7 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
 
         var items = page.Select(x => MapToDto(x.item, x.product, today)).ToList();
         await AttachPreferenceWarningsAsync(items);
+        await AttachNotesAsync(items);
 
         return new PagedResultDto<PantryItemDto>(totalCount, items);
     }
@@ -129,6 +134,9 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
         {
             dto.PreferenceWarning = PreferenceMapping.ToDto(warning);
         }
+
+        // Si el producto ya estuvo en la despensa, su nota sigue vigente (RF-14).
+        await AttachNotesAsync(new List<PantryItemDto> { dto });
 
         return dto;
     }
@@ -211,7 +219,9 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
     {
         var product = await _productRepository.GetAsync(item.ProductId);
         var dto = MapToDto(item, product, GetToday());
-        await AttachPreferenceWarningsAsync(new List<PantryItemDto> { dto });
+        var items = new List<PantryItemDto> { dto };
+        await AttachPreferenceWarningsAsync(items);
+        await AttachNotesAsync(items);
         return dto;
     }
 
@@ -241,6 +251,27 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
             {
                 item.PreferenceWarning = PreferenceMapping.ToDto(warning);
             }
+        }
+    }
+
+    // RF-14: la nota es del producto para el usuario actual, así que dos ítems del mismo
+    // producto muestran la misma nota. Sólo se leen las notas propias (regla 3).
+    private async Task AttachNotesAsync(List<PantryItemDto> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var ownerId = CurrentUser.GetId();
+        var productIds = items.Select(i => i.ProductId).Distinct().ToList();
+        var notes = await _noteRepository.GetListAsync(n =>
+            n.OwnerId == ownerId && productIds.Contains(n.ProductId));
+        var textByProduct = notes.ToDictionary(n => n.ProductId, n => n.Text);
+
+        foreach (var item in items)
+        {
+            item.Note = textByProduct.GetValueOrDefault(item.ProductId);
         }
     }
 
