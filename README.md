@@ -285,3 +285,38 @@ Completa **HU-04** en la parte de vencimientos: la pantalla "Mi despensa" identi
 **Pruebas:** `ExpirationRuleTests` (Domain: límites, vencido, sin fecha, consumido y coincidencia con `RequiresWarning`), `PantryItemAppService_Tests` (EF Core: estado por ítem, filtro, resumen y aislamiento entre usuarios) y `PantryComponent` (Angular: etiquetas, resumen, filtro y error del resumen, con el proxy mockeado).
 
 **Proxies:** los cambios de `@proxy/pantries` siguen el formato de `abp generate-proxy`. Con el Host corriendo, ejecutar `abp generate-proxy -t ng` en `angular` actualiza también `generate-proxy.json`.
+
+## 📝 Notas privadas (RF-14)
+
+Cubre **RF-14** y **HU-06**: cada usuario puede guardar una nota privada sobre un producto de su despensa, por ejemplo "comprar la versión sin TACC" o "no volver a comprar". Sólo él puede verla y editarla (regla de negocio 3).
+
+| Funcionalidad | AppService y método | Endpoint | Proxy |
+|---|---|---|---|
+| Ver la nota de un producto | `ProductNoteAppService.GetAsync(productId)` | `GET /api/app/product-note?productId={id}` | `ProductNoteService.get` (`@proxy/product-notes`) |
+| Crear o editar la nota | `ProductNoteAppService.UpdateAsync(productId, input)` | `PUT /api/app/product-note?productId={id}` | `ProductNoteService.update` |
+| Borrar la nota | `ProductNoteAppService.DeleteAsync(productId)` | `DELETE /api/app/product-note?productId={id}` | `ProductNoteService.delete` |
+| Ver la nota en la despensa | `PantryItemAppService.GetListAsync` / `GetAsync` | `GET /api/app/pantry-item` | `PantryItemDto.note` (`@proxy/pantries`) |
+
+**Decisiones del equipo**
+
+| Pregunta | Decisión | Por qué |
+|---|---|---|
+| ¿A qué se asocia la nota? | A la pareja **usuario + producto**: una nota por producto y por usuario (`ProductNote`, índice único en `OwnerId, ProductId`) | HU-06 habla de "decisiones de compra o consumo": una nota como "no volver a comprar" tiene que seguir ahí cuando se consume o se elimina el ítem |
+| ¿Cuándo se puede crear? | Sólo si el producto **está o estuvo** en una despensa del usuario (ítem activo o consumido); si no, **404** | RF-14 dice "sobre un producto de su despensa": no se anota cualquier producto del catálogo. Es el mismo criterio que un ítem ajeno |
+| ¿Dos ítems del mismo producto? | **Comparten la nota** | Es el mismo producto; evita notas repetidas o contradictorias |
+| ¿Qué pasa al consumir o eliminar el ítem? | **La nota se conserva**. Si el ítem se elimina, la nota queda guardada y vuelve a aparecer cuando el producto se agrega de nuevo | Coincide con la regla 6 (los consumidos se conservan) y con el objetivo de HU-06 |
+| ¿Nota vacía? | Guardar un texto vacío **borra la nota** | No hay notas vacías guardadas |
+| ¿Largo máximo? | **1.000 caracteres** (`ProductNoteConsts.MaxTextLength`), validado en el dominio, en el DTO y en la base | Alcanza para una nota y se puede validar en el servidor |
+| ¿`GetAsync` sin nota? | Devuelve el DTO con `Text = null`, no 404 | El 404 queda reservado para un producto que no está en la despensa del usuario |
+| ¿Por qué `productId` va en la consulta? | ABP pone en la ruta sólo un parámetro llamado `id`; para no confundirlo con el id de la nota, el parámetro se llama `productId` | La operación se hace siempre por producto, nunca por id de nota |
+
+**Acceso**
+- `ProductNoteAppService` tiene `[Authorize]`: sin sesión ni token, todo responde **401**.
+- El dueño sale siempre de `ICurrentUser`; ningún endpoint recibe un id de usuario. La nota se busca siempre con el `OwnerId` del usuario actual, así nadie puede leer, crear, editar ni borrar la nota de otro.
+- El texto de la nota no se escribe en ningún log: es un dato privado.
+
+**Pantalla:** en "Mi despensa", cada ítem muestra su nota debajo del producto (en itálica, cortada a 2 líneas; el texto completo aparece al pasar el mouse). El botón "Nota" (o "Editar nota") abre un modal con el texto, un contador de caracteres y "Borrar nota" con confirmación. El texto se muestra siempre con interpolación (`{{ }}`), nunca con `innerHTML`: una nota con código HTML se ve como texto y no se ejecuta.
+
+**Migración:** `AddProductNotes` crea la tabla `AppProductNotes`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
+
+**Pruebas:** `ProductNoteTests` (Domain: recorte, vacío, largo máximo), `ProductNoteAppService_Tests` (EF Core: guardar y leer, actualizar sin duplicar, texto vacío, largo máximo, 404 fuera de la despensa, aislamiento entre usuarios, nota conservada al consumir o eliminar, nota en cada ítem del producto) y `PantryComponent` (Angular: nota como texto, modal precargado, largo máximo, guardar, error del servidor y borrado con confirmación).
