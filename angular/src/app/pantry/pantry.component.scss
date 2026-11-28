@@ -27,3 +27,12 @@
 .pantry-item--consumed {
   opacity: 0.7;
 }
+
+// RF-13: un borde de color además de la etiqueta, para que el estado no dependa sólo del texto.
+.pantry-item--expired {
+  border-left: 0.25rem solid var(--bs-danger);
+}
+
+.pantry-item--expiring {
+  border-left: 0.25rem solid var(--bs-warning);
+}

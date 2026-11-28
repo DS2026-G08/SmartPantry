@@ -22,4 +22,7 @@ public interface IPantryItemAppService : IApplicationService
     Task<PantryItemDto> ConsumeAsync(Guid id);
 
     Task DeleteAsync(Guid id);
+
+    /// <summary>RF-13: resumen por estado de vencimiento de los ítems activos propios.</summary>
+    Task<PantryExpirationSummaryDto> GetExpirationSummaryAsync();
 }

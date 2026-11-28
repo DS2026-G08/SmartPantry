@@ -184,6 +184,88 @@ public class PantryItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
         item.Status.ShouldBe(PantryItemStatus.Active);
     }
 
+    // RF-13. "Hoy" se calcula igual que en el servicio: día calendario de Argentina.
+    private static DateOnly Today => ArgentinaCalendar.GetToday(DateTime.UtcNow);
+
+    [Fact]
+    public async Task Should_Report_The_Expiration_Status_And_Days_Of_Each_Item()
+    {
+        var expired = await CreateItemAsync(CurrentUserId, "Yogur", Today.AddDays(-1));
+        var limit = await CreateItemAsync(CurrentUserId, "Leche", Today.AddDays(ExpirationWarningConsts.ThresholdDays));
+        var ok = await CreateItemAsync(CurrentUserId, "Arroz", Today.AddDays(ExpirationWarningConsts.ThresholdDays + 1));
+        var withoutDate = await CreateItemAsync(CurrentUserId, "Sal", null);
+        var consumed = await CreateItemAsync(CurrentUserId, "Manteca", Today, consumed: true);
+
+        var items = (await _pantryItemAppService.GetListAsync(new GetPantryItemListDto { IncludeConsumed = true }))
+            .Items.ToDictionary(i => i.Id);
+
+        items[expired].ExpirationStatus.ShouldBe(ExpirationStatus.Expired);
+        items[expired].DaysUntilExpiration.ShouldBe(-1);
+        items[limit].ExpirationStatus.ShouldBe(ExpirationStatus.ExpiringSoon); // el día límite se incluye
+        items[limit].DaysUntilExpiration.ShouldBe(ExpirationWarningConsts.ThresholdDays);
+        items[ok].ExpirationStatus.ShouldBe(ExpirationStatus.Ok);
+        items[withoutDate].ExpirationStatus.ShouldBe(ExpirationStatus.NoExpirationDate);
+        items[withoutDate].DaysUntilExpiration.ShouldBeNull();
+        items[consumed].ExpirationStatus.ShouldBe(ExpirationStatus.NotApplicable);
+        items[consumed].DaysUntilExpiration.ShouldBeNull();
+
+        // El detalle usa el mismo cálculo que el listado.
+        (await _pantryItemAppService.GetAsync(limit)).ExpirationStatus.ShouldBe(ExpirationStatus.ExpiringSoon);
+    }
+
+    [Fact]
+    public async Task Should_List_Only_Own_Expired_Or_Expiring_Items_When_Filtered()
+    {
+        var expired = await CreateItemAsync(CurrentUserId, "Yogur", Today.AddDays(-5));
+        var today = await CreateItemAsync(CurrentUserId, "Leche", Today);
+        var limit = await CreateItemAsync(CurrentUserId, "Crema", Today.AddDays(ExpirationWarningConsts.ThresholdDays));
+        await CreateItemAsync(CurrentUserId, "Arroz", Today.AddDays(ExpirationWarningConsts.ThresholdDays + 1));
+        await CreateItemAsync(CurrentUserId, "Sal", null);
+        await CreateItemAsync(CurrentUserId, "Manteca", Today, consumed: true);
+        await CreateItemAsync(OtherUserId, "Queso", Today);
+
+        // IncludeConsumed no agrega consumidos al filtro: un consumido no está por vencer.
+        var result = await _pantryItemAppService.GetListAsync(
+            new GetPantryItemListDto { OnlyExpiring = true, IncludeConsumed = true });
+
+        result.TotalCount.ShouldBe(3);
+        result.Items.Select(i => i.Id).ShouldBe(new[] { expired, today, limit }); // el que vence antes primero
+    }
+
+    [Fact]
+    public async Task Should_Summarize_Only_Own_Active_Items_By_Expiration_Status()
+    {
+        await CreateItemAsync(CurrentUserId, "Yogur", Today.AddDays(-2));
+        await CreateItemAsync(CurrentUserId, "Leche", Today);
+        await CreateItemAsync(CurrentUserId, "Crema", Today.AddDays(1));
+        await CreateItemAsync(CurrentUserId, "Arroz", Today.AddDays(ExpirationWarningConsts.ThresholdDays + 1));
+        await CreateItemAsync(CurrentUserId, "Sal", null);
+        await CreateItemAsync(CurrentUserId, "Manteca", Today, consumed: true);
+        await CreateItemAsync(OtherUserId, "Queso", Today.AddDays(-1));
+        await CreateItemAsync(OtherUserId, "Fideos", Today);
+
+        var summary = await _pantryItemAppService.GetExpirationSummaryAsync();
+
+        summary.ExpiredCount.ShouldBe(1);
+        summary.ExpiringSoonCount.ShouldBe(2);
+        summary.OkCount.ShouldBe(1);
+        summary.NoExpirationDateCount.ShouldBe(1);
+        summary.ThresholdDays.ShouldBe(ExpirationWarningConsts.ThresholdDays);
+    }
+
+    [Fact]
+    public async Task Should_Return_An_Empty_Summary_When_The_User_Has_No_Items()
+    {
+        await CreateItemAsync(OtherUserId, "Queso", Today);
+
+        var summary = await _pantryItemAppService.GetExpirationSummaryAsync();
+
+        summary.ExpiredCount.ShouldBe(0);
+        summary.ExpiringSoonCount.ShouldBe(0);
+        summary.OkCount.ShouldBe(0);
+        summary.NoExpirationDateCount.ShouldBe(0);
+    }
+
     private async Task<Product> CreateProductAsync(string name)
     {
         return await WithUnitOfWorkAsync(() =>

@@ -13,7 +13,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Pantries;
 
 /// <summary>
-/// RF-10 y RF-11: ítems de la despensa del usuario autenticado.
+/// RF-10, RF-11 y RF-13: ítems de la despensa del usuario autenticado.
 /// El propietario se obtiene siempre de ICurrentUser, nunca de la petición. Un ítem de otro
 /// usuario se trata igual que uno inexistente (404), así la API no revela que existe.
 /// </summary>
@@ -43,14 +43,33 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
     public async Task<PagedResultDto<PantryItemDto>> GetListAsync(GetPantryItemListDto input)
     {
         var ownerId = CurrentUser.GetId();
+        var today = GetToday();
         var pantries = await _pantryRepository.GetQueryableAsync();
         var products = await _productRepository.GetQueryableAsync();
 
-        var query =
+        var ownItems =
             from pantry in pantries
             where pantry.OwnerId == ownerId
             from item in pantry.Items
-            where input.IncludeConsumed || item.Status == PantryItemStatus.Active
+            select item;
+
+        if (input.OnlyExpiring)
+        {
+            // RF-13: el mismo criterio que ExpirationRule.RequiresWarning, expresado como consulta
+            // para que el filtro y la paginación se resuelvan en la base.
+            var warningLimit = ExpirationRule.GetWarningLimit(today);
+            ownItems = ownItems.Where(item =>
+                item.Status == PantryItemStatus.Active
+                && item.ExpirationDate != null
+                && item.ExpirationDate <= warningLimit);
+        }
+        else if (!input.IncludeConsumed)
+        {
+            ownItems = ownItems.Where(item => item.Status == PantryItemStatus.Active);
+        }
+
+        var query =
+            from item in ownItems
             join product in products on item.ProductId equals product.Id
             select new { item, product };
 
@@ -65,7 +84,7 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
             .Skip(input.SkipCount)
             .Take(input.MaxResultCount));
 
-        var items = page.Select(x => MapToDto(x.item, x.product)).ToList();
+        var items = page.Select(x => MapToDto(x.item, x.product, today)).ToList();
         await AttachPreferenceWarningsAsync(items);
 
         return new PagedResultDto<PantryItemDto>(totalCount, items);
@@ -105,7 +124,7 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
         var preference = await _preferenceRepository.FindAsync(p => p.UserId == ownerId);
         var warning = await _preferenceWarningManager.RefreshForItemAsync(item.Id, product, preference);
 
-        var dto = MapToDto(item, product);
+        var dto = MapToDto(item, product, GetToday());
         if (warning != null && preference is { ShowAlerts: true })
         {
             dto.PreferenceWarning = PreferenceMapping.ToDto(warning);
@@ -142,6 +161,41 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
         await _pantryRepository.UpdateAsync(pantry, autoSave: true);
     }
 
+    public async Task<PantryExpirationSummaryDto> GetExpirationSummaryAsync()
+    {
+        var ownerId = CurrentUser.GetId();
+        var today = GetToday();
+        var pantries = await _pantryRepository.GetQueryableAsync();
+
+        // Sólo se traen las fechas de los ítems activos propios; el estado se calcula con la
+        // regla del dominio para no repetirla en la consulta.
+        var expirationDates = await AsyncExecuter.ToListAsync(
+            from pantry in pantries
+            where pantry.OwnerId == ownerId
+            from item in pantry.Items
+            where item.Status == PantryItemStatus.Active
+            select item.ExpirationDate);
+
+        var countByStatus = expirationDates
+            .GroupBy(date => ExpirationRule.GetStatus(PantryItemStatus.Active, date, today))
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        return new PantryExpirationSummaryDto
+        {
+            ExpiredCount = countByStatus.GetValueOrDefault(ExpirationStatus.Expired),
+            ExpiringSoonCount = countByStatus.GetValueOrDefault(ExpirationStatus.ExpiringSoon),
+            OkCount = countByStatus.GetValueOrDefault(ExpirationStatus.Ok),
+            NoExpirationDateCount = countByStatus.GetValueOrDefault(ExpirationStatus.NoExpirationDate),
+            ThresholdDays = ExpirationWarningConsts.ThresholdDays
+        };
+    }
+
+    // "Hoy" es el día calendario de Argentina, igual que en el worker del TP08 (ArgentinaCalendar).
+    private static DateOnly GetToday()
+    {
+        return ArgentinaCalendar.GetToday(DateTime.UtcNow);
+    }
+
     // Busca la despensa del usuario actual que contiene el ítem. Si el ítem no existe o es
     // de otro usuario, el resultado es el mismo: EntityNotFoundException, que ABP traduce a 404.
     private async Task<Pantry> GetOwnPantryOfItemAsync(Guid itemId)
@@ -156,7 +210,7 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
     private async Task<PantryItemDto> MapToDtoAsync(PantryItem item)
     {
         var product = await _productRepository.GetAsync(item.ProductId);
-        var dto = MapToDto(item, product);
+        var dto = MapToDto(item, product, GetToday());
         await AttachPreferenceWarningsAsync(new List<PantryItemDto> { dto });
         return dto;
     }
@@ -190,7 +244,7 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
         }
     }
 
-    private static PantryItemDto MapToDto(PantryItem item, Product product)
+    private static PantryItemDto MapToDto(PantryItem item, Product product, DateOnly today)
     {
         return new PantryItemDto
         {
@@ -201,7 +255,9 @@ public class PantryItemAppService : SmartPantryAppService, IPantryItemAppService
             Status = item.Status,
             ExpirationDate = item.ExpirationDate,
             Quantity = item.Quantity,
-            Unit = item.Unit
+            Unit = item.Unit,
+            ExpirationStatus = ExpirationRule.GetStatus(item.Status, item.ExpirationDate, today),
+            DaysUntilExpiration = ExpirationRule.GetDaysUntilExpiration(item.Status, item.ExpirationDate, today)
         };
     }
 }

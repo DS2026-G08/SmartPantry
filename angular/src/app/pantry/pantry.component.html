@@ -1,18 +1,36 @@
 <div class="card">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h5 class="card-title mb-0">{{ '::Menu:MyPantry' | abpLocalization }}</h5>
-    <div class="form-check form-switch mb-0">
-      <input
-        class="form-check-input"
-        type="checkbox"
-        role="switch"
-        id="pantry-include-consumed"
-        [checked]="includeConsumed()"
-        (change)="toggleConsumed($any($event.target).checked)"
-      />
-      <label class="form-check-label" for="pantry-include-consumed">
-        {{ '::Pantry:ShowConsumed' | abpLocalization }}
-      </label>
+    <div class="d-flex flex-wrap gap-3">
+      <div class="form-check form-switch mb-0">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          role="switch"
+          id="pantry-only-expiring"
+          data-test="pantry-only-expiring"
+          [checked]="onlyExpiring()"
+          (change)="toggleOnlyExpiring($any($event.target).checked)"
+        />
+        <label class="form-check-label" for="pantry-only-expiring">
+          {{ '::Pantry:OnlyExpiring' | abpLocalization }}
+        </label>
+      </div>
+      <!-- Un ítem consumido nunca está por vencer: con el filtro activo este interruptor no aplica. -->
+      <div class="form-check form-switch mb-0">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          role="switch"
+          id="pantry-include-consumed"
+          [checked]="includeConsumed()"
+          [disabled]="onlyExpiring()"
+          (change)="toggleConsumed($any($event.target).checked)"
+        />
+        <label class="form-check-label" for="pantry-include-consumed">
+          {{ '::Pantry:ShowConsumed' | abpLocalization }}
+        </label>
+      </div>
     </div>
   </div>
 
@@ -39,19 +57,49 @@
       }
 
       @case ('loaded') {
-        @if (items().length === 0) {
-          <div class="text-center text-muted py-4" data-test="pantry-empty">
-            <p class="mb-2">{{ '::Pantry:Empty' | abpLocalization }}</p>
-            <a class="btn btn-outline-primary btn-sm" routerLink="/products">
-              <i class="fa fa-search me-1" aria-hidden="true"></i>{{ '::Menu:Products' | abpLocalization }}
-            </a>
+        <!-- RF-13: resumen de vencimientos de los ítems activos propios. -->
+        @if (summary(); as s) {
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-test="pantry-summary" role="status">
+            @if (s.expiredCount || s.expiringSoonCount) {
+              <span class="badge text-bg-danger" data-test="pantry-summary-expired">
+                {{ '::Pantry:Summary:Expired' | abpLocalization: (s.expiredCount ?? 0).toString() }}
+              </span>
+              <span class="badge text-bg-warning" data-test="pantry-summary-expiring">
+                {{
+                  '::Pantry:Summary:ExpiringSoon'
+                    | abpLocalization: (s.expiringSoonCount ?? 0).toString() : (s.thresholdDays ?? 0).toString()
+                }}
+              </span>
+            } @else {
+              <span class="text-success small" data-test="pantry-summary-all-good">
+                <i class="fa fa-check-circle me-1" aria-hidden="true"></i>
+                {{ '::Pantry:Summary:NothingExpiring' | abpLocalization: (s.thresholdDays ?? 0).toString() }}
+              </span>
+            }
           </div>
+        }
+
+        @if (items().length === 0) {
+          @if (onlyExpiring()) {
+            <div class="text-center text-muted py-4" data-test="pantry-empty-expiring">
+              <p class="mb-0">{{ '::Pantry:EmptyExpiring' | abpLocalization }}</p>
+            </div>
+          } @else {
+            <div class="text-center text-muted py-4" data-test="pantry-empty">
+              <p class="mb-2">{{ '::Pantry:Empty' | abpLocalization }}</p>
+              <a class="btn btn-outline-primary btn-sm" routerLink="/products">
+                <i class="fa fa-search me-1" aria-hidden="true"></i>{{ '::Menu:Products' | abpLocalization }}
+              </a>
+            </div>
+          }
         } @else {
           <ul class="list-group" data-test="pantry-items">
             @for (item of items(); track item.id) {
               <li
                 class="list-group-item pantry-item"
                 [class.pantry-item--consumed]="item.status === statuses.Consumed"
+                [class.pantry-item--expired]="item.expirationStatus === expirationStatuses.Expired"
+                [class.pantry-item--expiring]="item.expirationStatus === expirationStatuses.ExpiringSoon"
                 data-test="pantry-item"
               >
                 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
@@ -61,6 +109,11 @@
                       @if (item.status === statuses.Consumed) {
                         <span class="badge bg-secondary ms-1" data-test="pantry-consumed-badge">
                           {{ '::Pantry:Status:Consumed' | abpLocalization }}
+                        </span>
+                      }
+                      @if (expirationBadge(item); as badge) {
+                        <span class="badge ms-1" [class]="badge.css" [attr.data-test]="badge.testId">
+                          <i class="fa fa-clock me-1" aria-hidden="true"></i>{{ badge.key | abpLocalization: badge.param }}
                         </span>
                       }
                     </div>
@@ -87,7 +140,7 @@
 
                     <dl class="pantry-item__details small mb-0 mt-2">
                       <dt>{{ '::Pantry:ExpirationDate' | abpLocalization }}</dt>
-                      <dd>
+                      <dd [class.text-danger]="item.expirationStatus === expirationStatuses.Expired">
                         @if (item.expirationDate) {
                           {{ item.expirationDate | date: 'shortDate' }}
                         } @else {

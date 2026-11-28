@@ -1,4 +1,4 @@
-import type { CreatePantryItemDto, GetPantryItemListDto, PantryItemDto, UpdatePantryItemDto } from './models';
+import type { CreatePantryItemDto, GetPantryItemListDto, PantryExpirationSummaryDto, PantryItemDto, UpdatePantryItemDto } from './models';
 import { RestService, Rest } from '@abp/ng.core';
 import type { PagedResultDto } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
@@ -47,12 +47,21 @@ export class PantryItemService {
     { apiName: this.apiName,...config });
   
 
+  getExpirationSummary = (config?: Partial<Rest.Config>) =>
+    this.restService.request<any, PantryExpirationSummaryDto>({
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      url: '/api/app/pantry-item/expiration-summary',
+    },
+    { apiName: this.apiName,...config });
+  
+
   getList = (input: GetPantryItemListDto, config?: Partial<Rest.Config>) =>
     this.restService.request<any, PagedResultDto<PantryItemDto>>({
       method: 'GET',
       headers: { Accept: 'application/json' },
       url: '/api/app/pantry-item',
-      params: { includeConsumed: input.includeConsumed, skipCount: input.skipCount, maxResultCount: input.maxResultCount },
+      params: { includeConsumed: input.includeConsumed, onlyExpiring: input.onlyExpiring, skipCount: input.skipCount, maxResultCount: input.maxResultCount },
     },
     { apiName: this.apiName,...config });
   

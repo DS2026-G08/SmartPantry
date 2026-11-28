@@ -250,3 +250,38 @@ Cubre **RF-03** y **RF-12** (HU-01, HU-04): cada usuario declara los alérgenos 
 **Base de datos:** correr `SmartPantry.DbMigrator` para crear las dos tablas nuevas.
 
 **Pruebas:** `PreferenceMatcherTests` y `DietaryPreferenceTests` (Domain), la evaluación al abrir en `ExternalProductAppService_Tests` (Application, sin base) y `DietaryPreferenceAppService_Tests` (EF Core: guardado, validación, aislamiento entre usuarios y advertencias sin duplicados). En Angular, `PreferencesComponent` y los casos nuevos de `ProductDetailComponent` y `PantryComponent`, con el proxy mockeado.
+
+## ⏳ Vencimientos en "Mi despensa" (RF-13)
+
+Completa **HU-04** en la parte de vencimientos: la pantalla "Mi despensa" identifica los ítems **vencidos** y **próximos a vencer**, muestra un resumen y permite filtrar sólo esos ítems.
+
+| Funcionalidad | AppService y método | Endpoint | Proxy (`@proxy/pantries`) |
+|---|---|---|---|
+| Estado de vencimiento de cada ítem | `PantryItemAppService.GetListAsync` / `GetAsync` | `GET /api/app/pantry-item` | `PantryItemDto.expirationStatus` y `daysUntilExpiration` |
+| Filtro "Sólo vencidos o por vencer" | `PantryItemAppService.GetListAsync` con `OnlyExpiring = true` | `GET /api/app/pantry-item?OnlyExpiring=true` | `PantryItemService.getList({ onlyExpiring: true })` |
+| Resumen por estado | `PantryItemAppService.GetExpirationSummaryAsync` | `GET /api/app/pantry-item/expiration-summary` | `PantryItemService.getExpirationSummary` |
+
+**Umbral y regla (fijados por el equipo):** el umbral es de **3 días** (`ExpirationWarningConsts.ThresholdDays`), con el **día límite incluido**: si hoy es 21/10, un ítem que vence el 24/10 está "por vencer" y uno del 25/10 no. Un ítem que vence **hoy** está "por vencer"; desde el día siguiente está "vencido". El estado se calcula con `ExpirationRule.GetStatus`, que usa el mismo límite que `ExpirationRule.RequiresWarning`, la regla del worker del TP08: **un ítem se muestra como vencido o por vencer si y sólo si el worker genera su advertencia**. Una prueba de dominio comprueba esa coincidencia.
+
+| Estado (`ExpirationStatus`) | Cuándo |
+|---|---|
+| `Expired` | Activo y con fecha anterior a hoy |
+| `ExpiringSoon` | Activo y con fecha entre hoy y hoy + 3 días |
+| `Ok` | Activo y con fecha posterior al umbral |
+| `NoExpirationDate` | Activo y sin fecha: no se inventa un estado (RF-09) |
+| `NotApplicable` | Consumido: es historial, su vencimiento no corresponde |
+
+**Criterio de fecha:** "hoy" es el **día calendario de Argentina** (`ArgentinaCalendar`), igual que en el worker. El servidor calcula el estado y los días que faltan; la UI no repite el umbral ni la fecha de hoy, así el resultado no depende del reloj ni de la zona horaria del navegador.
+
+**Acceso**
+- Todo sigue bajo `[Authorize]`: sin sesión ni token, la lista y el resumen responden **401**.
+- La lista filtrada y el resumen incluyen **sólo ítems del usuario actual** (`ICurrentUser`); los consumidos no se cuentan.
+
+**Pantalla**
+- Cada ítem vencido o por vencer tiene una etiqueta ("Vence hoy", "Vence en 2 días", "Venció ayer"…) y un borde de color.
+- El resumen muestra cuántos ítems están vencidos y cuántos por vencer, o "Nada vence en los próximos 3 días". Si el resumen falla, se oculta y la lista sigue funcionando.
+- Con el filtro activo, "Mostrar consumidos" queda deshabilitado, porque un consumido nunca está por vencer.
+
+**Pruebas:** `ExpirationRuleTests` (Domain: límites, vencido, sin fecha, consumido y coincidencia con `RequiresWarning`), `PantryItemAppService_Tests` (EF Core: estado por ítem, filtro, resumen y aislamiento entre usuarios) y `PantryComponent` (Angular: etiquetas, resumen, filtro y error del resumen, con el proxy mockeado).
+
+**Proxies:** los cambios de `@proxy/pantries` siguen el formato de `abp generate-proxy`. Con el Host corriendo, ejecutar `abp generate-proxy -t ng` en `angular` actualiza también `generate-proxy.json`.

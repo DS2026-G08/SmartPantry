@@ -16,7 +16,9 @@ import {
   ToasterService,
 } from '@abp/ng.theme.shared';
 import {
+  ExpirationStatus,
   GetPantryItemListDto,
+  PantryExpirationSummaryDto,
   PantryItemDto,
   PantryItemService,
   PantryItemStatus,
@@ -30,6 +32,14 @@ import { toDateStruct, toIsoDate, validDateValidator } from '../shared/calendar-
 export const MAX_UNIT_LENGTH = 16;
 
 export type PantryLoadState = 'loading' | 'error' | 'loaded';
+
+/** RF-13: etiqueta de vencimiento de un ítem, ya resuelta a clave de localización. */
+export interface ExpirationBadge {
+  key: string;
+  param: string;
+  css: 'text-bg-danger' | 'text-bg-warning';
+  testId: 'pantry-expired' | 'pantry-expiring';
+}
 
 // Editar, consumir y eliminar usan el manejo de errores predeterminado de ABP, que ya muestra
 // un mensaje comprensible; acá sólo se evita que el error quede como "no manejado".
@@ -64,6 +74,7 @@ export class PantryComponent {
   private readonly fb = inject(FormBuilder);
 
   readonly statuses = PantryItemStatus;
+  readonly expirationStatuses = ExpirationStatus;
   readonly preferenceStatuses = PreferenceEvaluationStatus;
   readonly maxUnitLength = MAX_UNIT_LENGTH;
 
@@ -71,6 +82,10 @@ export class PantryComponent {
   readonly items = signal<PantryItemDto[]>([]);
   readonly totalCount = signal(0);
   readonly includeConsumed = signal(false);
+  // RF-13: filtro "Sólo vencidos o por vencer" y resumen por estado. El estado de cada ítem lo
+  // calcula el servidor con la regla del worker; la UI no repite el umbral ni la fecha de hoy.
+  readonly onlyExpiring = signal(false);
+  readonly summary = signal<PantryExpirationSummaryDto | undefined>(undefined);
 
   readonly selectedItem = signal<PantryItemDto | undefined>(undefined);
   readonly isModalOpen = signal(false);
@@ -95,6 +110,7 @@ export class PantryComponent {
               skipCount: query.skipCount,
               maxResultCount: query.maxResultCount,
               includeConsumed: this.includeConsumed(),
+              onlyExpiring: this.onlyExpiring(),
             },
             { skipHandleError: true },
           )
@@ -110,7 +126,45 @@ export class PantryComponent {
         this.items.set(result.items ?? []);
         this.totalCount.set(result.totalCount ?? 0);
         this.state.set('loaded');
+        // Cada vez que cambia la lista (guardar, consumir, eliminar) el resumen se actualiza.
+        this.loadSummary();
       });
+  }
+
+  // El resumen es complementario: si falla, se oculta y la lista sigue funcionando.
+  loadSummary() {
+    this.pantryItemService.getExpirationSummary({ skipHandleError: true }).subscribe({
+      next: summary => this.summary.set(summary),
+      error: () => this.summary.set(undefined),
+    });
+  }
+
+  expirationBadge(item: PantryItemDto): ExpirationBadge | undefined {
+    const days = item.daysUntilExpiration;
+    if (days == null) {
+      return undefined;
+    }
+
+    if (item.expirationStatus === ExpirationStatus.Expired) {
+      return {
+        key: days === -1 ? '::Pantry:Expiration:ExpiredYesterday' : '::Pantry:Expiration:ExpiredDaysAgo',
+        param: String(-days),
+        css: 'text-bg-danger',
+        testId: 'pantry-expired',
+      };
+    }
+
+    if (item.expirationStatus === ExpirationStatus.ExpiringSoon) {
+      const key =
+        days === 0
+          ? '::Pantry:Expiration:ExpiresToday'
+          : days === 1
+            ? '::Pantry:Expiration:ExpiresTomorrow'
+            : '::Pantry:Expiration:ExpiresInDays';
+      return { key, param: String(days), css: 'text-bg-warning', testId: 'pantry-expiring' };
+    }
+
+    return undefined;
   }
 
   // RF-12: el servidor sólo envía la advertencia si el usuario tiene encendido "Mostrar alertas".
@@ -124,6 +178,12 @@ export class PantryComponent {
 
   toggleConsumed(includeConsumed: boolean) {
     this.includeConsumed.set(includeConsumed);
+    this.list.page = 0;
+    this.list.get();
+  }
+
+  toggleOnlyExpiring(onlyExpiring: boolean) {
+    this.onlyExpiring.set(onlyExpiring);
     this.list.page = 0;
     this.list.get();
   }
