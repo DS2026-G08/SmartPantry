@@ -36,3 +36,14 @@
 .pantry-item--expiring {
   border-left: 0.25rem solid var(--bs-warning);
 }
+
+// RF-14: la nota se muestra completa en el título y cortada a 2 líneas en la lista.
+.pantry-item__note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

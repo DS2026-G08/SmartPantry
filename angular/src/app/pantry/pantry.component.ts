@@ -24,12 +24,16 @@ import {
   PantryItemStatus,
 } from '../proxy/pantries';
 import { PreferenceEvaluationStatus } from '../proxy/preferences';
+import { ProductNoteService } from '../proxy/product-notes';
 import { AllergenLabel } from '../shared/catalog';
 import { preferenceMatches } from '../shared/preference-warning';
 import { toDateStruct, toIsoDate, validDateValidator } from '../shared/calendar-date';
 
 // Mismo máximo que PantryItemConsts.MaxUnitLength en el BackEnd.
 export const MAX_UNIT_LENGTH = 16;
+
+// Mismo máximo que ProductNoteConsts.MaxTextLength en el BackEnd.
+export const MAX_NOTE_LENGTH = 1000;
 
 export type PantryLoadState = 'loading' | 'error' | 'loaded';
 
@@ -69,6 +73,7 @@ const ignoreHandledError = () => undefined;
 export class PantryComponent {
   readonly list = inject<ListService<GetPantryItemListDto>>(ListService);
   private readonly pantryItemService = inject(PantryItemService);
+  private readonly productNoteService = inject(ProductNoteService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly toaster = inject(ToasterService);
   private readonly fb = inject(FormBuilder);
@@ -77,6 +82,7 @@ export class PantryComponent {
   readonly expirationStatuses = ExpirationStatus;
   readonly preferenceStatuses = PreferenceEvaluationStatus;
   readonly maxUnitLength = MAX_UNIT_LENGTH;
+  readonly maxNoteLength = MAX_NOTE_LENGTH;
 
   readonly state = signal<PantryLoadState>('loading');
   readonly items = signal<PantryItemDto[]>([]);
@@ -90,6 +96,14 @@ export class PantryComponent {
   readonly selectedItem = signal<PantryItemDto | undefined>(undefined);
   readonly isModalOpen = signal(false);
   readonly isSaving = signal(false);
+
+  // RF-14: nota privada sobre el producto del ítem (una por usuario y producto).
+  readonly noteItem = signal<PantryItemDto | undefined>(undefined);
+  readonly isNoteModalOpen = signal(false);
+  readonly isSavingNote = signal(false);
+  readonly noteForm = this.fb.group({
+    text: this.fb.nonNullable.control('', Validators.maxLength(MAX_NOTE_LENGTH)),
+  });
 
   // La interfaz repite las reglas del servidor por usabilidad; el servidor sigue validando.
   readonly form = this.fb.group({
@@ -262,6 +276,75 @@ export class PantryComponent {
           },
           error: ignoreHandledError,
         });
+      });
+  }
+
+  openNote(item: PantryItemDto) {
+    this.noteItem.set(item);
+    this.noteForm.reset({ text: item.note ?? '' });
+    this.isNoteModalOpen.set(true);
+  }
+
+  noteLength(): number {
+    return this.noteForm.controls.text.value.length;
+  }
+
+  // Guardar un texto vacío equivale a borrar la nota: el servidor no guarda notas vacías.
+  saveNote() {
+    const item = this.noteItem();
+    if (!item || this.isSavingNote()) {
+      return;
+    }
+
+    if (this.noteForm.invalid) {
+      this.noteForm.markAllAsTouched();
+      return;
+    }
+
+    const text = this.noteForm.controls.text.value.trim();
+    this.isSavingNote.set(true);
+
+    // Si el servidor rechaza la nota, ABP muestra su mensaje y el modal sigue abierto con lo escrito.
+    this.productNoteService
+      .update(item.productId!, { text: text || null })
+      .pipe(finalize(() => this.isSavingNote.set(false)))
+      .subscribe({
+        next: () => {
+          this.isNoteModalOpen.set(false);
+          this.toaster.success(text ? '::Note:Saved' : '::Note:Deleted');
+          this.list.get();
+        },
+        error: ignoreHandledError,
+      });
+  }
+
+  deleteNote() {
+    const item = this.noteItem();
+    if (!item) {
+      return;
+    }
+
+    this.confirmation
+      .warn('::Note:DeleteConfirmation', '::Pantry:AreYouSure', {
+        messageLocalizationParams: [item.productName ?? ''],
+      })
+      .subscribe(status => {
+        if (status !== Confirmation.Status.confirm) {
+          return; // cancelado: no se llama al servidor
+        }
+
+        this.isSavingNote.set(true);
+        this.productNoteService
+          .delete(item.productId!)
+          .pipe(finalize(() => this.isSavingNote.set(false)))
+          .subscribe({
+            next: () => {
+              this.isNoteModalOpen.set(false);
+              this.toaster.success('::Note:Deleted');
+              this.list.get();
+            },
+            error: ignoreHandledError,
+          });
       });
   }
 }
