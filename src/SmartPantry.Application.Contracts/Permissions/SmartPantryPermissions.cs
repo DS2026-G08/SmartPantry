@@ -4,6 +4,15 @@ public static class SmartPantryPermissions
 {
     public const string GroupName = "SmartPantry";
 
+    /// <summary>
+    /// HU-05: métricas de la integración con Open Food Facts. Por la tabla de actores de la
+    /// especificación, sólo el Administrador las consulta: ABP le otorga el permiso al rol admin
+    /// cuando corre DbMigrator.
+    /// </summary>
+    public static class IntegrationMetrics
+    {
+        public const string Default = GroupName + ".IntegrationMetrics";
+    }
 
     public static class Books
     {

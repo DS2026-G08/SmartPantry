@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using SmartPantry.IntegrationMetrics;
 
 namespace SmartPantry.ExternalProducts;
 
@@ -31,14 +32,17 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     public const string SearchUrl = "https://search.openfoodfacts.org/search";
 
     private readonly HttpClient _httpClient;
+    private readonly IExternalApiCallRecorder _callRecorder;
     private readonly ILogger<OpenFoodFactsProductCatalogClient> _logger;
 
     // El HttpClient lo entrega IHttpClientFactory ya configurado (URL base, timeout, User-Agent).
     public OpenFoodFactsProductCatalogClient(
         HttpClient httpClient,
+        IExternalApiCallRecorder callRecorder,
         ILogger<OpenFoodFactsProductCatalogClient> logger)
     {
         _httpClient = httpClient;
+        _callRecorder = callRecorder;
         _logger = logger;
     }
 
@@ -47,7 +51,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         var path = $"product/{Uri.EscapeDataString(barcode)}?fields={Uri.EscapeDataString(ProductFields)}";
         var call = $"código {barcode}";
 
-        var body = await SendAsync<OpenFoodFactsProductResponse>(path, call, allowNotFound: true);
+        var body = await SendAsync<OpenFoodFactsProductResponse>(path, ExternalApiCallType.Barcode, call, allowNotFound: true);
         if (body?.Product == null)
         {
             return null;
@@ -69,7 +73,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
                   $"&fields={Uri.EscapeDataString(SearchFields)}";
 
         // No se registra el texto buscado: puede contener datos que el usuario no quiere dejar en un log.
-        var body = await SendAsync<SearchALiciousResponse>(url, $"búsqueda por texto, página {page}", allowNotFound: false);
+        var body = await SendAsync<SearchALiciousResponse>(url, ExternalApiCallType.TextSearch, $"búsqueda por texto, página {page}", allowNotFound: false);
 
         return new ExternalProductSearchPage
         {
@@ -91,51 +95,53 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     /// Hace la llamada y traduce los errores del proveedor a las excepciones propias.
     /// Devuelve null sólo cuando <paramref name="allowNotFound"/> es true y el proveedor responde 404.
     /// </summary>
-    private async Task<T?> SendAsync<T>(string requestUri, string call, bool allowNotFound)
+    private async Task<T?> SendAsync<T>(string requestUri, ExternalApiCallType type, string call, bool allowNotFound)
         where T : class
     {
         var stopwatch = Stopwatch.StartNew();
+        int? statusCode = null;
 
         try
         {
             using var response = await _httpClient.GetAsync(requestUri);
+            statusCode = (int)response.StatusCode;
 
             if (allowNotFound && response.StatusCode == HttpStatusCode.NotFound)
             {
-                LogCall(call, "no encontrado", stopwatch);
+                await RecordCallAsync(type, call, ExternalApiCallResult.NotFound, 404, stopwatch);
                 return null;
             }
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                LogCall(call, "límite de solicitudes", stopwatch);
+                await RecordCallAsync(type, call, ExternalApiCallResult.RateLimited, 429, stopwatch);
                 throw new ExternalCatalogRateLimitException();
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                LogCall(call, $"HTTP {(int)response.StatusCode}", stopwatch);
+                await RecordCallAsync(type, call, ExternalApiCallResult.HttpError, (int)response.StatusCode, stopwatch);
                 throw new ExternalCatalogUnavailableException(
                     $"Open Food Facts devolvió HTTP {(int)response.StatusCode}.");
             }
 
             var body = await response.Content.ReadFromJsonAsync<T>();
-            LogCall(call, "correcta", stopwatch);
+            await RecordCallAsync(type, call, ExternalApiCallResult.Success, (int)response.StatusCode, stopwatch);
             return body;
         }
         catch (TaskCanceledException ex)
         {
-            LogCall(call, "tiempo de espera agotado", stopwatch);
+            await RecordCallAsync(type, call, ExternalApiCallResult.Timeout, null, stopwatch);
             throw new ExternalCatalogUnavailableException("La consulta a Open Food Facts excedió el tiempo de espera.", ex);
         }
         catch (HttpRequestException ex)
         {
-            LogCall(call, "sin conexión", stopwatch);
+            await RecordCallAsync(type, call, ExternalApiCallResult.ConnectionError, null, stopwatch);
             throw new ExternalCatalogUnavailableException("No se pudo conectar con Open Food Facts.", ex);
         }
         catch (JsonException ex)
         {
-            LogCall(call, "respuesta no interpretable", stopwatch);
+            await RecordCallAsync(type, call, ExternalApiCallResult.InvalidResponse, statusCode, stopwatch);
             throw new ExternalCatalogUnavailableException("Open Food Facts devolvió una respuesta que no pudo interpretarse.", ex);
         }
     }
@@ -185,13 +191,39 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         return null;
     }
 
-    // Observabilidad: tipo de llamada, resultado y duración. No se registra el contenido de la respuesta.
-    private void LogCall(string call, string result, Stopwatch stopwatch)
+    // Observabilidad: tipo de llamada, resultado y duración, en el log y en la tabla de métricas (HU-05).
+    // No se registra el contenido de la respuesta ni, en la tabla, el código o el texto consultado (regla 5).
+    private async Task RecordCallAsync(
+        ExternalApiCallType type,
+        string call,
+        ExternalApiCallResult result,
+        int? httpStatusCode,
+        Stopwatch stopwatch)
     {
+        var elapsedMilliseconds = stopwatch.ElapsedMilliseconds;
+
         _logger.LogInformation(
             "Open Food Facts - {Call}: {Result} ({ElapsedMilliseconds} ms)",
             call,
-            result,
-            stopwatch.ElapsedMilliseconds);
+            DescribeResult(result, httpStatusCode),
+            elapsedMilliseconds);
+
+        await _callRecorder.RecordAsync(type, result, httpStatusCode, elapsedMilliseconds);
+    }
+
+    // Mismos textos que el log tenía antes de la Parte 5.
+    private static string DescribeResult(ExternalApiCallResult result, int? httpStatusCode)
+    {
+        return result switch
+        {
+            ExternalApiCallResult.Success => "correcta",
+            ExternalApiCallResult.NotFound => "no encontrado",
+            ExternalApiCallResult.RateLimited => "límite de solicitudes",
+            ExternalApiCallResult.HttpError => $"HTTP {httpStatusCode}",
+            ExternalApiCallResult.Timeout => "tiempo de espera agotado",
+            ExternalApiCallResult.ConnectionError => "sin conexión",
+            ExternalApiCallResult.InvalidResponse => "respuesta no interpretable",
+            _ => result.ToString()
+        };
     }
 }

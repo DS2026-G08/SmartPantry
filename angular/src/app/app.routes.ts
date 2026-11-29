@@ -46,6 +46,14 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // HU-05: métricas de Open Food Facts, sólo con el permiso del administrador.
+    path: 'admin/integration-metrics',
+    loadComponent: () =>
+      import('./integration-metrics/integration-metrics.component').then(c => c.IntegrationMetricsComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'SmartPantry.IntegrationMetrics' },
+  },
+  {
     path: 'books',
     loadComponent: () => import('./book/book.component').then(c => c.BookComponent),
     canActivate: [authGuard, permissionGuard],

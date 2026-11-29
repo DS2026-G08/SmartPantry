@@ -1,4 +1,5 @@
 import { ConfigStateService, RoutesService, eLayoutType } from '@abp/ng.core';
+import { eThemeSharedRouteNames } from '@abp/ng.theme.shared';
 import { inject, provideAppInitializer } from '@angular/core';
 export const APP_ROUTE_PROVIDER = [
   provideAppInitializer(() => {
@@ -42,6 +43,15 @@ function configureRoutes() {
         iconClass: 'fas fa-sliders-h',
         order: 4,
         layout: eLayoutType.application,
+      },
+      {
+        // HU-05: requiredPolicy oculta el menú a quien no tiene el permiso.
+        path: '/admin/integration-metrics',
+        name: '::Menu:IntegrationMetrics',
+        parentName: eThemeSharedRouteNames.Administration,
+        iconClass: 'fas fa-chart-bar',
+        layout: eLayoutType.application,
+        requiredPolicy: 'SmartPantry.IntegrationMetrics',
       },
       {
         path: '/books',
