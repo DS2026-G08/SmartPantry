@@ -320,3 +320,37 @@ Cubre **RF-14** y **HU-06**: cada usuario puede guardar una nota privada sobre u
 **Migración:** `AddProductNotes` crea la tabla `AppProductNotes`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
 
 **Pruebas:** `ProductNoteTests` (Domain: recorte, vacío, largo máximo), `ProductNoteAppService_Tests` (EF Core: guardar y leer, actualizar sin duplicar, texto vacío, largo máximo, 404 fuera de la despensa, aislamiento entre usuarios, nota conservada al consumir o eliminar, nota en cada ítem del producto) y `PantryComponent` (Angular: nota como texto, modal precargado, largo máximo, guardar, error del servidor y borrado con confirmación).
+
+## 📊 Métricas de integración (HU-05)
+
+Cubre **HU-05**: un administrador consulta métricas de las llamadas a Open Food Facts para detectar errores y uso excesivo. También cumple la **regla 5** (las búsquedas externas se registran para métricas) y el RNF de **Observabilidad** (duración, resultado y tipo de cada llamada).
+
+| Funcionalidad | AppService y método | Endpoint | Proxy |
+|---|---|---|---|
+| Ver las métricas de un período | `IntegrationMetricsAppService.GetAsync(input)` | `GET /api/app/integration-metrics?period=Last7Days` | `IntegrationMetricsService.get` (`@proxy/integration-metrics`) |
+
+`period` acepta `Last24Hours`, `Last7Days` (por defecto) o `Last30Days`. Los períodos en días incluyen hoy completo y empiezan a las 0 h.
+
+**Qué se registra:** `OpenFoodFactsProductCatalogClient` registra cada llamada en la tabla `AppExternalApiCalls` (entidad `ExternalApiCall`) a través de `IExternalApiCallRecorder`. Cada fila tiene el tipo (código de barras o búsqueda por texto), el resultado, el código HTTP, la duración en ms y la fecha. La línea del log `Open Food Facts - ...` se sigue escribiendo igual que antes.
+
+**Decisiones del equipo**
+
+| Pregunta | Decisión | Por qué |
+|---|---|---|
+| ¿Qué se guarda de cada llamada? | Tipo, resultado, código HTTP, duración y fecha. **No** se guarda el usuario, el código de barras, el texto buscado ni la respuesta | Regla 5: nada de datos de autenticación ni el contenido de la respuesta. El uso excesivo se mide por volumen total, porque Open Food Facts limita a la aplicación, no a cada usuario |
+| ¿Qué cuenta como error? | Límite de solicitudes (429), otro HTTP de error, tiempo agotado, sin conexión y respuesta no interpretable. **"No encontrado" no es error** | Un código inexistente es una respuesta válida del proveedor, no una falla de la integración |
+| ¿Por qué el registro usa su propia unidad de trabajo? | `IUnitOfWorkManager.Begin(requiresNew: true)` | Cuando Open Food Facts falla, el AppService lanza una `BusinessException` y ABP descarta la unidad de trabajo del request. Sin una propia, justo los errores no quedarían guardados |
+| ¿Y si no se puede guardar el registro? | Se escribe un warning en el log y la búsqueda sigue | Las métricas no pueden romper la funcionalidad principal |
+| ¿Cómo se calculan? | Con agrupaciones en la base (`GroupBy`, `Count`, `Sum`, `Max`) filtradas por período e índice sobre `CreationTime` | No se traen todas las filas a memoria |
+| ¿Se borran los registros viejos? | No por ahora | El volumen de la cursada es chico; queda como mejora |
+
+**Acceso**
+- `IntegrationMetricsAppService` tiene `[Authorize(SmartPantryPermissions.IntegrationMetrics.Default)]`: sin sesión responde **401** y un usuario estándar recibe **403**.
+- El permiso `SmartPantry.IntegrationMetrics` lo tiene el rol `admin`. En una base ya creada, hay que volver a correr DbMigrator para que ABP se lo otorgue.
+- En Angular, la ruta `/admin/integration-metrics` usa `authGuard` y `permissionGuard`, y el menú está dentro de **Administración** con `requiredPolicy`: quien no tiene el permiso no lo ve.
+
+**Pantalla "Métricas de integración":** selector de período, tarjetas con llamadas totales, porcentaje de error, llamadas con límite de solicitudes y duración promedio y máxima, tablas por tipo y por resultado, llamadas por día con una barra proporcional y los últimos 20 errores. Tiene estados de carga, error con reintento y "sin llamadas en el período".
+
+**Migración:** `AddExternalApiCalls` crea la tabla `AppExternalApiCalls`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
+
+**Pruebas:** `ExternalApiCallTests` (Domain: datos guardados, duración negativa, qué resultados son error), `ExternalApiCallRecorder_Tests` (EF Core: guarda la llamada y la conserva aunque la unidad de trabajo de afuera no se complete), `IntegrationMetricsAppService_Tests` (EF Core: totales, porcentaje de error y 429, "no encontrado" no cuenta como error, período y días sin llamadas, últimos errores ordenados y limitados, período vacío, permiso exigido) e `IntegrationMetricsComponent` (Angular: período por defecto, totales y tablas, barras por día sin correr la fecha, cambio de período, vacío y error con reintento). Como las pruebas aprueban cualquier permiso (`AddAlwaysAllowAuthorization`), el 403 se verifica a mano con un usuario estándar.
