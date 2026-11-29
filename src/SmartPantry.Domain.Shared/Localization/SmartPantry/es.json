@@ -10,6 +10,9 @@
     "LongWelcomeMessage": "Bienvenido a la aplicacion. Este es un proyecto de inicio basado en el marco ABP. Para obtener mas informacion, visite",
     "Date": "Fecha",
     "Permission:Dashboard": "Panel de control",
+    "Permission:Products": "Administración del catálogo de productos",
+    "Permission:Products.Edit": "Editar productos",
+    "Permission:Products.Delete": "Eliminar productos",
     "Menu:Dashboard": "Panel de control",
     "Menu:HomePage": "Página de inicio",
     "Dashboard": "Panel de control",
@@ -167,6 +170,7 @@
     "SmartPantry:Preferences:UnknownAllergen": "El alérgeno {Allergen} no está en la lista de alérgenos que se pueden vigilar.",
     "SmartPantry:Preferences:InvalidIngredient": "La palabra \"{Ingredient}\" tiene que tener entre {Min} y {Max} caracteres.",
     "SmartPantry:Preferences:DuplicateIngredient": "La palabra \"{Ingredient}\" está repetida.",
-    "SmartPantry:Preferences:TooManyIngredients": "Podés vigilar hasta {Max} palabras de ingredientes."
+    "SmartPantry:Preferences:TooManyIngredients": "Podés vigilar hasta {Max} palabras de ingredientes.",
+    "SmartPantry:Products:ProductInUse": "No se puede eliminar el producto porque está en alguna despensa."
   }
 }
