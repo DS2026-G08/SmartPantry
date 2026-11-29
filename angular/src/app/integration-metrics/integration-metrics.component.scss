@@ -1,0 +1,24 @@
+// Barras de "Llamadas por día" sin librería de gráficos: el ancho es proporcional al día con más llamadas.
+.metrics__day {
+  width: 5rem;
+  white-space: nowrap;
+}
+
+.metrics__bar-track {
+  min-width: 4rem;
+  height: 0.75rem;
+  border-radius: 0.25rem;
+  background-color: var(--bs-secondary-bg, #e9ecef);
+  overflow: hidden;
+}
+
+.metrics__bar {
+  height: 100%;
+  background-color: var(--bs-primary, #0d6efd);
+}
+
+.metrics__count {
+  min-width: 2.5rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
