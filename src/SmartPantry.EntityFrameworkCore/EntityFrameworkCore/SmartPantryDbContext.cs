@@ -14,6 +14,7 @@ using Volo.Abp.Identity.EntityFrameworkCore;
 using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
+using SmartPantry.IntegrationMetrics;
 using SmartPantry.Pantries;
 using SmartPantry.Preferences;
 using SmartPantry.ProductNotes;
@@ -44,6 +45,8 @@ public class SmartPantryDbContext :
     public DbSet<PreferenceWarning> PreferenceWarnings { get; set; } = null!;
 
     public DbSet<ProductNote> ProductNotes { get; set; } = null!;
+
+    public DbSet<ExternalApiCall> ExternalApiCalls { get; set; } = null!;
 
     #region Entities from the modules
 
@@ -266,6 +269,16 @@ public class SmartPantryDbContext :
                 .HasForeignKey(x => x.ProductId)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Parte 5: llamadas a Open Food Facts para las métricas del administrador (HU-05)
+        builder.Entity<ExternalApiCall>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "ExternalApiCalls", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            // Todas las consultas de métricas filtran por período.
+            b.HasIndex(x => x.CreationTime);
         });
     }
 }
