@@ -11,6 +11,8 @@ public class SmartPantryPermissionDefinitionProvider : PermissionDefinitionProvi
     {
         var myGroup = context.AddGroup(SmartPantryPermissions.GroupName);
 
+        myGroup.AddPermission(SmartPantryPermissions.IntegrationMetrics.Default, L("Permission:IntegrationMetrics"));
+
         var booksPermission = myGroup.AddPermission(SmartPantryPermissions.Books.Default, L("Permission:Books"));
         booksPermission.AddChild(SmartPantryPermissions.Books.Create, L("Permission:Books.Create"));
         booksPermission.AddChild(SmartPantryPermissions.Books.Edit, L("Permission:Books.Edit"));
