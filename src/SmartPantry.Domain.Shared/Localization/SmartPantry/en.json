@@ -43,6 +43,9 @@
     "Permission:Authors.Create": "Creating new authors",
     "Permission:Authors.Edit": "Editing the authors",
     "Permission:Authors.Delete": "Deleting the authors",
+    "Permission:Products": "Product catalog management",
+    "Permission:Products.Edit": "Editing products",
+    "Permission:Products.Delete": "Deleting products",
     "Menu:Home": "Home",
     "LongWelcomeMessage": "Welcome to the application. This is a startup project based on the ABP framework. For more information visit",
     "Welcome": "Welcome",
@@ -214,6 +217,7 @@
     "SmartPantry:Preferences:UnknownAllergen": "The allergen {Allergen} is not in the list of allergens you can watch.",
     "SmartPantry:Preferences:InvalidIngredient": "The word \"{Ingredient}\" must have between {Min} and {Max} characters.",
     "SmartPantry:Preferences:DuplicateIngredient": "The word \"{Ingredient}\" is repeated.",
-    "SmartPantry:Preferences:TooManyIngredients": "You can watch up to {Max} ingredient words."
+    "SmartPantry:Preferences:TooManyIngredients": "You can watch up to {Max} ingredient words.",
+    "SmartPantry:Products:ProductInUse": "The product can't be deleted because it is in a pantry."
   }
 }

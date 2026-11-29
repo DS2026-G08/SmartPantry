@@ -27,4 +27,7 @@ public static class SmartPantryDomainErrorCodes
 
     /// <summary>Se superó la cantidad máxima de palabras de ingredientes.</summary>
     public const string TooManyIngredients = "SmartPantry:Preferences:TooManyIngredients";
+
+    /// <summary>El producto está en alguna despensa y no se puede eliminar.</summary>
+    public const string ProductInUse = "SmartPantry:Products:ProductInUse";
 }
