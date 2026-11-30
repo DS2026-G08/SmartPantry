@@ -19,7 +19,6 @@
     <PackageReference Include="Volo.Abp.SettingManagement.Application" Version="10.6.0" />
     <PackageReference Include="Volo.Abp.Account.Application" Version="10.6.0" />
     <PackageReference Include="Volo.Abp.Identity.Application" Version="10.6.0" />
-    <PackageReference Include="MiniExcel" Version="1.41.4" />
   </ItemGroup>
 
 </Project>

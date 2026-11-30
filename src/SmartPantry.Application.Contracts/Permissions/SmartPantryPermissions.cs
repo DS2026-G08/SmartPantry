@@ -14,22 +14,6 @@ public static class SmartPantryPermissions
         public const string Default = GroupName + ".IntegrationMetrics";
     }
 
-    public static class Books
-    {
-        public const string Default = GroupName + ".Books";
-        public const string Create = Default + ".Create";
-        public const string Edit = Default + ".Edit";
-        public const string Delete = Default + ".Delete";
-    }
-
-    public static class Authors
-    {
-        public const string Default = GroupName + ".Authors";
-        public const string Create = Default + ".Create";
-        public const string Edit = Default + ".Edit";
-        public const string Delete = Default + ".Delete";
-    }
-
     /// <summary>
     /// Administración del catálogo compartido de productos. Consultar, dar de alta y guardar desde
     /// Open Food Facts sólo requiere sesión; editar y eliminar afectan a las despensas de todos los
