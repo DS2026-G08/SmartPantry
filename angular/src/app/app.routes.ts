@@ -46,6 +46,12 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // RF-02: foto de perfil del usuario actual; nombre y correo se editan en /account/manage.
+    path: 'profile',
+    loadComponent: () => import('./profile/profile.component').then(c => c.ProfileComponent),
+    canActivate: [authGuard],
+  },
+  {
     // HU-05: métricas de Open Food Facts, sólo con el permiso del administrador.
     path: 'admin/integration-metrics',
     loadComponent: () =>

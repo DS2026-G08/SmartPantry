@@ -1,0 +1,92 @@
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">{{ '::Menu:Profile' | abpLocalization }}</h5>
+  </div>
+
+  <div class="card-body">
+    <div class="d-flex flex-column flex-md-row align-items-center align-items-md-start gap-4">
+      <div class="profile-photo flex-shrink-0" data-test="profile-photo">
+        @switch (state()) {
+          @case ('loading') {
+            <div class="profile-photo__placeholder text-muted" role="status" data-test="profile-photo-loading">
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              <span class="visually-hidden">{{ '::Profile:Loading' | abpLocalization }}</span>
+            </div>
+          }
+          @case ('loaded') {
+            <img class="profile-photo__image" [src]="photoUrl()" [alt]="'::Profile:PhotoAlt' | abpLocalization" data-test="profile-photo-image" />
+          }
+          @default {
+            <!-- Sin foto (o si no se pudo cargar), un avatar con la inicial. -->
+            <div class="profile-photo__placeholder bg-primary text-white" aria-hidden="true" data-test="profile-photo-initial">
+              {{ initial() }}
+            </div>
+          }
+        }
+      </div>
+
+      <div class="flex-grow-1 w-100">
+        <h2 class="h5 mb-1" data-test="profile-name">{{ displayName() }}</h2>
+        @if (currentUser()?.email) {
+          <p class="text-muted mb-2">{{ currentUser()?.email }}</p>
+        }
+        <a class="btn btn-outline-secondary btn-sm mb-3" routerLink="/account/manage" data-test="profile-manage-account">
+          <i class="fa fa-user-edit me-1" aria-hidden="true"></i>{{ '::Profile:EditNameAndEmail' | abpLocalization }}
+        </a>
+
+        @if (state() === 'error') {
+          <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert" data-test="profile-photo-error">
+            <span>{{ '::Profile:LoadError' | abpLocalization }}</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadPhoto()">
+              <i class="fa fa-redo me-1" aria-hidden="true"></i>{{ '::Pantry:Retry' | abpLocalization }}
+            </button>
+          </div>
+        }
+
+        <label class="form-label" for="profile-photo-file">{{ '::Profile:ChoosePhoto' | abpLocalization }}</label>
+        <input
+          id="profile-photo-file"
+          class="form-control"
+          [class.is-invalid]="fileError()"
+          type="file"
+          [accept]="accept"
+          (change)="onFileSelected($event)"
+          data-test="profile-photo-input"
+        />
+        @switch (fileError()) {
+          @case ('tooLarge') {
+            <div class="invalid-feedback d-block" data-test="profile-photo-too-large">
+              {{ '::Profile:PhotoTooLarge' | abpLocalization: maxSizeInKb.toString() }}
+            </div>
+          }
+          @case ('invalidType') {
+            <div class="invalid-feedback d-block" data-test="profile-photo-invalid-type">
+              {{ '::Profile:PhotoInvalidType' | abpLocalization }}
+            </div>
+          }
+          @default {
+            <div class="form-text">{{ '::Profile:PhotoHint' | abpLocalization: maxSizeInKb.toString() }}</div>
+          }
+        }
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <abp-button
+            iconClass="fa fa-upload"
+            data-test="profile-photo-upload"
+            [loading]="busy()"
+            [disabled]="busy() || !selectedFile()"
+            (click)="upload()"
+          >
+            {{ '::Profile:Upload' | abpLocalization }}
+          </abp-button>
+
+          @if (state() === 'loaded') {
+            <button type="button" class="btn btn-outline-danger" [disabled]="busy()" (click)="remove()" data-test="profile-photo-remove">
+              <i class="fa fa-trash me-1" aria-hidden="true"></i>{{ '::Profile:RemovePhoto' | abpLocalization }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
