@@ -53,20 +53,6 @@ function configureRoutes() {
         layout: eLayoutType.application,
         requiredPolicy: 'SmartPantry.IntegrationMetrics',
       },
-      {
-        path: '/books',
-        name: '::Menu:Books',
-        iconClass: 'fas fa-book',
-        layout: eLayoutType.application,
-        requiredPolicy: 'SmartPantry.Books',
-      },
-      {
-        path: '/authors',
-        name: '::Menu:Authors',
-        iconClass: 'fas fa-user-edit',
-        layout: eLayoutType.application,
-        requiredPolicy: 'SmartPantry.Authors',
-      },
   ]);
 
   // "Mi despensa", "Buscar productos" y "Mis preferencias" no requieren un permiso, sólo sesión:
