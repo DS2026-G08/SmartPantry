@@ -17,6 +17,7 @@ using SmartPantry.Pantries;
 using SmartPantry.Preferences;
 using SmartPantry.ProductNotes;
 using SmartPantry.Products;
+using SmartPantry.ProfilePhotos;
 
 namespace SmartPantry.EntityFrameworkCore;
 
@@ -41,6 +42,8 @@ public class SmartPantryDbContext :
     public DbSet<ProductNote> ProductNotes { get; set; } = null!;
 
     public DbSet<ExternalApiCall> ExternalApiCalls { get; set; } = null!;
+
+    public DbSet<ProfilePhoto> ProfilePhotos { get; set; } = null!;
 
     #region Entities from the modules
 
@@ -255,6 +258,23 @@ public class SmartPantryDbContext :
 
             // Todas las consultas de métricas filtran por período.
             b.HasIndex(x => x.CreationTime);
+        });
+
+        // Parte 6b: foto de perfil opcional (RF-02)
+        builder.Entity<ProfilePhoto>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "ProfilePhotos", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            // Una sola foto por usuario.
+            b.HasIndex(x => x.UserId).IsUnique();
+
+            b.Property(x => x.ContentType)
+                .IsRequired()
+                .HasMaxLength(ProfilePhotoConsts.MaxContentTypeLength);
+
+            // El dominio limita el tamaño a 512 KB; la columna es varbinary(max).
+            b.Property(x => x.Content).IsRequired();
         });
     }
 }
