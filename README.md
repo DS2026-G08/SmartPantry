@@ -361,3 +361,38 @@ Cubre **HU-05**: un administrador consulta métricas de las llamadas a Open Food
 **Migración:** `AddExternalApiCalls` crea la tabla `AppExternalApiCalls`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
 
 **Pruebas:** `ExternalApiCallTests` (Domain: datos guardados, duración negativa, qué resultados son error), `ExternalApiCallRecorder_Tests` (EF Core: guarda la llamada y la conserva aunque la unidad de trabajo de afuera no se complete), `IntegrationMetricsAppService_Tests` (EF Core: totales, porcentaje de error y 429, "no encontrado" no cuenta como error, período y días sin llamadas, últimos errores ordenados y limitados, período vacío, permiso exigido) e `IntegrationMetricsComponent` (Angular: período por defecto, totales y tablas, barras por día sin correr la fecha, cambio de período, vacío y error con reintento). Como las pruebas aprueban cualquier permiso (`AddAlwaysAllowAuthorization`), el 403 se verifica a mano con un usuario estándar.
+
+## 👤 Foto de perfil (RF-02)
+
+Completa **RF-02**: el nombre visible y el correo ya se editaban en la pantalla "Administrar cuenta" del módulo Account de ABP (`/account/manage`); ahora cada usuario puede subir una **foto de perfil opcional** desde "Mi perfil".
+
+| Funcionalidad | AppService y método | Endpoint | Cliente Angular |
+|---|---|---|---|
+| Ver mi foto | `ProfilePhotoAppService.GetAsync` | `GET /api/app/profile-photo` | `ProfilePhotoService.get` (`app/profile`) |
+| Subir o reemplazar mi foto | `ProfilePhotoAppService.UploadAsync(IRemoteStreamContent file)` | `POST /api/app/profile-photo/upload` (multipart/form-data, campo `file`) | `ProfilePhotoService.upload` |
+| Quitar mi foto | `ProfilePhotoAppService.DeleteAsync` | `DELETE /api/app/profile-photo` | `ProfilePhotoService.delete` |
+| Editar nombre y correo | Módulo Account de ABP | `/account/manage` | Botón "Editar nombre y correo" |
+
+**Decisiones del equipo**
+
+| Decisión | Por qué |
+|---|---|
+| Entidad propia `ProfilePhoto` (`BasicAggregateRoot<Guid>`) con `UserId` (índice único), `ContentType` y `Content` | Una foto por usuario. Guardarla en la base evita sumar el módulo BLOB Storing por un solo archivo |
+| Máximo **512 KB**; sólo **JPEG, PNG o WebP** (`ProfilePhotoConsts`) | Una foto de perfil no necesita más, y la base no crece sin control |
+| El tipo se decide por los **primeros bytes** del archivo (JPEG `FF D8 FF`, PNG `89 50 4E 47`, WebP `RIFF....WEBP`), no por la extensión ni por el Content-Type | Ambos los controla el cliente: un `.txt` renombrado a `.png` se rechaza |
+| Ningún endpoint recibe un id de usuario: todo sale de `ICurrentUser` | Nadie puede leer ni cambiar la foto de otro (regla 3) |
+| Sin foto, `GET` responde **404** y la pantalla muestra un avatar con la inicial | RF-02 dice "foto opcional": no tener foto es un estado válido |
+| Subir dos veces **reemplaza** la foto | El índice único en `UserId` garantiza una sola fila por usuario |
+| Cliente Angular escrito a mano (`ProfilePhotoService` con `RestService`) en lugar del proxy generado | El proxy de ABP no arma bien la subida multipart ni pide la respuesta como Blob |
+
+**Acceso**
+- `ProfilePhotoAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
+- La foto se pide con `HttpClient` (`responseType: 'blob'`) y se muestra con `URL.createObjectURL`. Un `<img src="/api/app/profile-photo">` directo no manda el token y respondería 401. La URL se libera con `URL.revokeObjectURL` al reemplazar la foto o al salir de la pantalla.
+
+**Validación:** el dominio (`ProfilePhoto.SetContent`) rechaza archivos vacíos, de más de 512 KB o con una firma que no sea JPEG, PNG ni WebP, con el mensaje localizado `SmartPantry:ProfilePhotos:InvalidImage`. Si la imagen nueva no es válida, la foto anterior queda como estaba. El AppService lee como máximo 512 KB + 1 byte, así no carga a memoria un archivo enorme. La pantalla repite el control de tamaño y tipo para avisar rápido, sin llamar al servidor; el control que vale es el del servidor.
+
+**Pantalla "Mi perfil" (`/profile`):** requiere sesión (`authGuard`, menú visible sólo con sesión). Muestra la foto o un avatar con la inicial, el nombre y el correo, el botón "Editar nombre y correo" (lleva a `/account/manage`), el selector de archivo y los botones "Subir" y "Quitar foto" (este último pide confirmación con `ConfirmationService`). Si la foto no se puede cargar por un error distinto de 404, muestra un aviso con "Reintentar".
+
+**Migración:** `AddProfilePhotos` crea la tabla `AppProfilePhotos` con índice único en `UserId`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
+
+**Pruebas:** `ProfilePhotoTests` (Domain: detección de JPEG, PNG y WebP, tamaño máximo, archivo de más de 512 KB, texto con nombre `.png`, archivo vacío, una imagen inválida no cambia la foto anterior, reemplazo y usuario obligatorio), `ProfilePhotoAppService_Tests` (EF Core: subir y leer, subir dos veces deja una sola foto —la última—, texto renombrado a `.png` rechazado sin tocar la foto anterior, más de 512 KB rechazado, aislamiento entre usuarios, borrar y después 404, borrar sin foto) y `ProfileComponent` (Angular: avatar con inicial sin foto, foto como URL de Blob, un archivo grande o que no es imagen no llama al servidor, la subida manda `FormData` con el campo `file`, Quitar pide confirmación y si se cancela no borra, borrar libera la URL, reintentar ante un error).

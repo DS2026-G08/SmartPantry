@@ -215,6 +215,21 @@
     "SmartPantry:Preferences:InvalidIngredient": "La palabra \"{Ingredient}\" tiene que tener entre {Min} y {Max} caracteres.",
     "SmartPantry:Preferences:DuplicateIngredient": "La palabra \"{Ingredient}\" está repetida.",
     "SmartPantry:Preferences:TooManyIngredients": "Podés vigilar hasta {Max} palabras de ingredientes.",
-    "SmartPantry:Products:ProductInUse": "No se puede eliminar el producto porque está en alguna despensa."
+    "SmartPantry:Products:ProductInUse": "No se puede eliminar el producto porque está en alguna despensa.",
+    "Menu:Profile": "Mi perfil",
+    "Profile:Loading": "Cargando tu foto...",
+    "Profile:PhotoAlt": "Tu foto de perfil",
+    "Profile:EditNameAndEmail": "Editar nombre y correo",
+    "Profile:LoadError": "No pudimos cargar tu foto. Revisá la conexión e intentá de nuevo.",
+    "Profile:ChoosePhoto": "Foto de perfil (opcional)",
+    "Profile:PhotoHint": "JPG, PNG o WebP, hasta {0} KB.",
+    "Profile:PhotoTooLarge": "La foto supera los {0} KB. Elegí una más chica.",
+    "Profile:PhotoInvalidType": "Sólo se aceptan imágenes JPG, PNG o WebP.",
+    "Profile:Upload": "Subir",
+    "Profile:RemovePhoto": "Quitar foto",
+    "Profile:RemovePhotoConfirmation": "¿Querés quitar tu foto de perfil?",
+    "Profile:PhotoSaved": "Foto de perfil guardada.",
+    "Profile:PhotoRemoved": "Foto de perfil quitada.",
+    "SmartPantry:ProfilePhotos:InvalidImage": "La foto debe ser JPG, PNG o WebP y pesar hasta {maxKb} KB."
   }
 }

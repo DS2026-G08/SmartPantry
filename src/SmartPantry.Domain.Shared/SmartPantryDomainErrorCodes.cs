@@ -30,4 +30,7 @@ public static class SmartPantryDomainErrorCodes
 
     /// <summary>El producto está en alguna despensa y no se puede eliminar.</summary>
     public const string ProductInUse = "SmartPantry:Products:ProductInUse";
+
+    /// <summary>La foto de perfil supera los 512 KB o no es JPEG, PNG ni WebP (RF-02).</summary>
+    public const string InvalidProfilePhoto = "SmartPantry:ProfilePhotos:InvalidImage";
 }

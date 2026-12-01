@@ -10,6 +10,7 @@ export const APP_ROUTE_PROVIDER = [
 const MY_PANTRY_MENU = '::Menu:MyPantry';
 const PRODUCTS_MENU = '::Menu:Products';
 const PREFERENCES_MENU = '::Menu:Preferences';
+const PROFILE_MENU = '::Menu:Profile';
 
 function configureRoutes() {
   const routes = inject(RoutesService);
@@ -45,6 +46,13 @@ function configureRoutes() {
         layout: eLayoutType.application,
       },
       {
+        path: '/profile',
+        name: PROFILE_MENU,
+        iconClass: 'fas fa-user-circle',
+        order: 5,
+        layout: eLayoutType.application,
+      },
+      {
         // HU-05: requiredPolicy oculta el menú a quien no tiene el permiso.
         path: '/admin/integration-metrics',
         name: '::Menu:IntegrationMetrics',
@@ -55,11 +63,12 @@ function configureRoutes() {
       },
   ]);
 
-  // "Mi despensa", "Buscar productos" y "Mis preferencias" no requieren un permiso, sólo sesión:
+  // "Mi despensa", "Buscar productos", "Mis preferencias" y "Mi perfil" no requieren un permiso, sólo sesión:
   // se muestran únicamente a usuarios autenticados.
   configState.getDeep$('currentUser.isAuthenticated').subscribe((isAuthenticated: boolean) => {
     routes.patch(MY_PANTRY_MENU, { invisible: !isAuthenticated });
     routes.patch(PRODUCTS_MENU, { invisible: !isAuthenticated });
     routes.patch(PREFERENCES_MENU, { invisible: !isAuthenticated });
+    routes.patch(PROFILE_MENU, { invisible: !isAuthenticated });
   });
 }
