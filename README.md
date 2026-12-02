@@ -1,62 +1,221 @@
 # SmartPantry
 
-Repositorio oficial del proyecto SmartPantry.
-Aplicación integradora desarrollada para la asignatura Desarrollo de Software (UTN FRCU) - Ciclo lectivo 2026.
+Aplicación integradora de la asignatura **Desarrollo de Software (UTN FRCU), ciclo lectivo 2026 — Grupo 08**.
 
-# SmartPantry (TP04) - Grupo 08
+SmartPantry ayuda a ordenar la despensa de casa: qué productos hay, cuáles están vencidos o por vencer y cuáles conviene revisar según los alérgenos e ingredientes que cada usuario quiere vigilar. Los datos de los productos vienen de **Open Food Facts**, una base colaborativa. SmartPantry **no ofrece consejo médico**: sus advertencias son orientativas.
 
-## 📌 Requisitos Previos
-- **IDE**: Visual Studio 2022 o 2026 (con Desarrollo de ASP.NET y web)
-- **.NET SDK**: 8.0 o superior
-- **Node.js**: Versión 24.15.0 o superior (Instalación manual)
-- **Gestor de paquetes**: Yarn 1.22.x
-- **Base de Datos**: SQL Server Developer o Express
-- **Herramientas adicionales**: SQL Server Management Studio (SSMS), ABP Studio y Git
+**Documentación en la Wiki**
+- [Modelo de Dominio](https://github.com/DS2026-G08/SmartPantry/wiki/Modelo-de-Dominio): Aggregates, relaciones e invariantes.
+- [Arquitectura y Despliegue](https://github.com/DS2026-G08/SmartPantry/wiki/Arquitectura-y-Despliegue): capas, componentes y entornos.
+- [Documento técnico](https://github.com/DS2026-G08/SmartPantry/wiki/Documento-técnico): stack, integración, seguridad, decisiones por funcionalidad y limitaciones.
 
-## ⚙️ Configuración Local
+## 📑 Contenido
+- [Requisitos previos](#-requisitos-previos)
+- [Puesta en marcha](#-puesta-en-marcha)
+- [Variables de configuración](#-variables-de-configuración)
+- [Funcionalidades](#-funcionalidades)
+- [Evidencia de la integración con Open Food Facts](#-evidencia-de-la-integración-con-open-food-facts)
+- [Pruebas y CI](#-pruebas-y-ci)
 
-1. **Clonar el repositorio:** 
-   `git clone https://github.com/DS2026-G08/SmartPantry.git`
-
-2. **Cambiar a la rama de trabajo:** 
-   `git switch feature/4-base-tecnologica`
-
-3. **Configurar la base de datos:** 
-   Actualizar la cadena de conexión en los archivos `appsettings.json` de los proyectos **DbMigrator** y **HttpApi.Host** para apuntar al servidor local:
-   `"Default": "Server=localhost;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true"`
+## 📌 Requisitos previos
+- **IDE:** Visual Studio 2022 o 2026, con la carga de trabajo "Desarrollo de ASP.NET y web".
+- **.NET SDK:** 10.0.
+- **Node.js:** 24 o superior, y **Yarn** 1.22.x.
+- **Base de datos:** SQL Server 2022 o 2025 (Developer o Express) instalado como **instancia predeterminada**, para que responda en `localhost`.
+- **Herramientas:** SQL Server Management Studio (SSMS), ABP Studio y Git.
 
 ## 🚀 Puesta en marcha
 
-### 1. Base de Datos
-- Establecer `SmartPantry.DbMigrator` como proyecto de inicio en Visual Studio.
-- Ejecutar el proyecto para generar las tablas en SQL Server mediante Entity Framework Core.
+### 1. Clonar el repositorio
+```bash
+git clone https://github.com/DS2026-G08/SmartPantry.git
+```
 
-### 2. Backend
-- Abrir una terminal en `src/SmartPantry.HttpApi.Host` y ejecutar `abp install-libs` para restaurar dependencias.
-- Establecer `SmartPantry.HttpApi.Host` como proyecto de inicio en Visual Studio y ejecutar.
-- Verificar que se despliegue correctamente la interfaz de Swagger en el navegador (ej: `https://localhost:443XX/swagger`).
+### 2. Certificado HTTPS de desarrollo (una sola vez por PC)
+El backend corre en `https://localhost:44312`. Para que el navegador confíe en él:
+```bash
+dotnet dev-certs https --trust
+```
 
-### 3. Frontend
-- Navegar a la carpeta `angular` desde la terminal.
-- Instalar las dependencias con el comando `yarn install`.
-- Iniciar el servidor de desarrollo con `yarn start`.
-- La interfaz estará disponible en `http://localhost:4200`.
+### 3. Base de datos
+1. Verificar que el servicio de SQL Server esté corriendo (`MSSQLSERVER`).
+2. Si la instancia no es la predeterminada, ajustar `ConnectionStrings:Default` (ver [Variables de configuración](#-variables-de-configuración)).
+3. Correr **DbMigrator desde su carpeta**: crea la base, aplica las migraciones y carga los datos iniciales (usuario `admin`, permisos y clientes de OpenIddict).
+   ```bash
+   cd src/SmartPantry.DbMigrator
+   dotnet run
+   ```
+   Termina con *"Successfully completed host database migrations"*. Si se ejecuta desde otra carpeta, no encuentra su `appsettings.json` y falla con *"No se ha inicializado la propiedad ConnectionString"*.
 
-## 🛠️ Comandos de verificación (CI Local)
-Para verificar que el proyecto compila y pasa las pruebas antes de subir cambios:
+Hay que volver a correr DbMigrator después de traer una migración nueva o un permiso nuevo.
 
-**Backend (.NET):**
-- Restaurar: `dotnet restore ./SmartPantry.slnx`
-- Compilar: `dotnet build ./SmartPantry.slnx --configuration Release --no-restore`
-- Pruebas: `dotnet test ./SmartPantry.slnx --configuration Release --no-build`
+### 4. Backend (Host)
+- **Visual Studio:** establecer `SmartPantry.HttpApi.Host` como proyecto de inicio, elegir el perfil `SmartPantry.HttpApi.Host` y ejecutar (Ctrl+F5).
+- **Consola:**
+  ```bash
+  cd src/SmartPantry.HttpApi.Host
+  dotnet run
+  ```
 
-**Frontend (Angular):**
-- Compilar: `yarn build`
-- Pruebas: `yarn test --watch=false --browsers ChromeHeadless`
+Swagger queda disponible en `https://localhost:44312/swagger`.
 
-## 🌐 Integración externa: Open Food Facts (TP07)
+### 5. Frontend (Angular)
+```bash
+cd angular
+yarn install
+yarn start
+```
+La aplicación queda en `http://localhost:4200`. Se ingresa con el usuario `admin` que crea DbMigrator, con la contraseña inicial de la plantilla de ABP; conviene cambiarla desde "Administrar cuenta".
 
-Primer incremento de **RF-05 (búsqueda por código)**. El backend consulta un producto por código de barras en Open Food Facts (Product Opener API v3) y devuelve un resultado propio.
+## 🔧 Variables de configuración
+
+| Variable | Dónde | Para qué |
+|---|---|---|
+| `ConnectionStrings:Default` | `appsettings.json` del Host y de DbMigrator | Base SQL Server (por defecto `Server=localhost;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true`) |
+| `App:SelfUrl`, `App:AngularUrl`, `App:CorsOrigins`, `App:RedirectAllowedUrls` | `appsettings.json` del Host | URLs del backend y del front, orígenes permitidos por CORS y redirecciones del login |
+| `AuthServer:Authority`, `AuthServer:RequireHttpsMetadata`, `AuthServer:SwaggerClientId` | `appsettings.json` del Host | Servidor de identidad (OpenIddict) y cliente de Swagger |
+| `AuthServer:CertificatePassPhrase` | `appsettings.json` del Host | Contraseña del certificado de firma de OpenIddict (**secreto**) |
+| `StringEncryption:DefaultPassPhrase` | `appsettings.json` del Host | Cifrado de textos de ABP (**secreto**) |
+| `OpenIddict:Applications` | `appsettings.json` de DbMigrator | Clientes `SmartPantry_App` (Angular) y `SmartPantry_Swagger`, con sus URLs |
+| `apis.default.url`, `oAuthConfig.issuer`, `oAuthConfig.clientId` | `angular/src/environments/environment*.ts` | A qué backend y servidor de identidad se conecta el front |
+| URL base, tiempo máximo (15 s) y `User-Agent` de Open Food Facts | Fijos en `SmartPantryHttpApiHostModule.cs` | La consulta es pública: no hay claves. Mejora posible: pasarlos a `appsettings.json` como `OpenFoodFacts:*` |
+
+Cualquier valor de `appsettings.json` se puede reemplazar con una variable de entorno, usando `__` en lugar de `:` (por ejemplo, `ConnectionStrings__Default`).
+
+### 🔒 Secretos
+- `AuthServer:CertificatePassPhrase` y `StringEncryption:DefaultPassPhrase` tienen valor en el `appsettings.json` versionado, como los deja la plantilla de ABP. **Son sólo para desarrollo local.**
+- En `stg` y `prod` se cargan **fuera del repositorio**, con variables de entorno (`AuthServer__CertificatePassPhrase`, `StringEncryption__DefaultPassPhrase`) o con `dotnet user-secrets`, y se generan valores propios para cada entorno.
+- Nunca se copian contraseñas, tokens, cookies ni passphrases en el código, el README, la Wiki o los PRs.
+
+## 🧩 Funcionalidades
+
+Cada sección resume qué cubre, los endpoints, las decisiones del equipo, el acceso y las pruebas.
+
+| Requerimiento | Sección |
+|---|---|
+| RF-01, RF-04 | [Login, seguridad y usuarios](#-login-seguridad-y-usuarios-rf-01-rf-04) |
+| RF-02 | [Foto de perfil](#-foto-de-perfil-rf-02) |
+| RF-03, RF-12 | [Preferencias y advertencias](#-preferencias-y-advertencias-rf-03-rf-12) |
+| RF-05 a RF-10 | [Integración con Open Food Facts](#-integración-con-open-food-facts-rf-05-rf-06) y [Catálogo de productos](#-catálogo-de-productos-rf-05-a-rf-10) |
+| RF-11 | [Mi despensa](#-mi-despensa-rf-11) |
+| RF-13 | [Vencimientos en "Mi despensa"](#-vencimientos-en-mi-despensa-rf-13) |
+| RF-14 | [Notas privadas](#-notas-privadas-rf-14) |
+| RF-15 | [Tarea periódica de vencimientos](#-tarea-periódica-de-vencimientos-rf-15) |
+| HU-05 | [Métricas de integración](#-métricas-de-integración-hu-05) |
+
+### 🔐 Login, seguridad y usuarios (RF-01, RF-04)
+
+El backend usa el login de ABP (Account + Identity) y OpenIddict para emitir y validar los access tokens. No hay login propio: Angular redirige a la pantalla de ABP y vuelve con el token (RF-01).
+
+| Funcionalidad | AppService y método | Endpoint | Acceso |
+|---|---|---|---|
+| RF-05 consulta externa | `ExternalProductAppService.GetByBarcodeAsync` | `GET /api/app/external-product/by-barcode` | Usuario autenticado |
+| RF-08 guardado interno | `ProductAppService.CreateAsync` (y el resto del CRUD) | `POST /api/app/product` | Usuario autenticado |
+| RF-04 listado de usuarios | `IdentityUserAppService.GetListAsync` (ABP) | `GET /api/identity/users` | Sólo con permisos de administración (`AbpIdentity.Users`) |
+
+- `ExternalProductAppService` y `ProductAppService` tienen `[Authorize]`; se quitó el `[AllowAnonymous]` transitorio de los TPs anteriores.
+- La tarea periódica de vencimientos (RF-15) sigue funcionando sin usuario: no pasa por la API ni usa `ICurrentUser`.
+- **Swagger** ofrece dos formas de autorizar: `oidc` (inicia sesión en la pantalla de ABP con el cliente `SmartPantry_Swagger`) y `Bearer` (pegar un access token sin el prefijo `Bearer`).
+- Nunca se suben tokens, cookies ni contraseñas al código, al README ni a los PRs.
+- **RF-04 (administración de usuarios):** el administrador lista usuarios, cambia su rol y deshabilita cuentas desde **Administración → Identidad**, con las pantallas del módulo Identity de ABP.
+- Cada pantalla propia usa `authGuard` y su menú sólo se muestra con sesión. Las de administración usan además `permissionGuard`.
+
+### 👤 Foto de perfil (RF-02)
+
+Completa **RF-02**: el nombre visible y el correo ya se editaban en la pantalla "Administrar cuenta" del módulo Account de ABP (`/account/manage`); ahora cada usuario puede subir una **foto de perfil opcional** desde "Mi perfil".
+
+| Funcionalidad | AppService y método | Endpoint | Cliente Angular |
+|---|---|---|---|
+| Ver mi foto | `ProfilePhotoAppService.GetAsync` | `GET /api/app/profile-photo` | `ProfilePhotoService.get` (`app/profile`) |
+| Subir o reemplazar mi foto | `ProfilePhotoAppService.UploadAsync(IRemoteStreamContent file)` | `POST /api/app/profile-photo/upload` (multipart/form-data, campo `file`) | `ProfilePhotoService.upload` |
+| Quitar mi foto | `ProfilePhotoAppService.DeleteAsync` | `DELETE /api/app/profile-photo` | `ProfilePhotoService.delete` |
+| Editar nombre y correo | Módulo Account de ABP | `/account/manage` | Botón "Editar nombre y correo" |
+
+**Decisiones del equipo**
+
+| Decisión | Por qué |
+|---|---|
+| Entidad propia `ProfilePhoto` (`BasicAggregateRoot<Guid>`) con `UserId` (índice único), `ContentType` y `Content` | Una foto por usuario. Guardarla en la base evita sumar el módulo BLOB Storing por un solo archivo |
+| Máximo **512 KB**; sólo **JPEG, PNG o WebP** (`ProfilePhotoConsts`) | Una foto de perfil no necesita más, y la base no crece sin control |
+| El tipo se decide por los **primeros bytes** del archivo (JPEG `FF D8 FF`, PNG `89 50 4E 47`, WebP `RIFF....WEBP`), no por la extensión ni por el Content-Type | Ambos los controla el cliente: un `.txt` renombrado a `.png` se rechaza |
+| Ningún endpoint recibe un id de usuario: todo sale de `ICurrentUser` | Nadie puede leer ni cambiar la foto de otro (regla 3) |
+| Sin foto, `GET` responde **404** y la pantalla muestra un avatar con la inicial | RF-02 dice "foto opcional": no tener foto es un estado válido |
+| Subir dos veces **reemplaza** la foto | El índice único en `UserId` garantiza una sola fila por usuario |
+| Cliente Angular escrito a mano (`ProfilePhotoService` con `RestService`) en lugar del proxy generado | El proxy de ABP no arma bien la subida multipart ni pide la respuesta como Blob |
+
+**Acceso**
+- `ProfilePhotoAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
+- La foto se pide con `HttpClient` (`responseType: 'blob'`) y se muestra con `URL.createObjectURL`. Un `<img src="/api/app/profile-photo">` directo no manda el token y respondería 401. La URL se libera con `URL.revokeObjectURL` al reemplazar la foto o al salir de la pantalla.
+
+**Validación:** el dominio (`ProfilePhoto.SetContent`) rechaza archivos vacíos, de más de 512 KB o con una firma que no sea JPEG, PNG ni WebP, con el mensaje localizado `SmartPantry:ProfilePhotos:InvalidImage`. Si la imagen nueva no es válida, la foto anterior queda como estaba. El AppService lee como máximo 512 KB + 1 byte, así no carga a memoria un archivo enorme. La pantalla repite el control de tamaño y tipo para avisar rápido, sin llamar al servidor; el control que vale es el del servidor.
+
+**Pantalla "Mi perfil" (`/profile`):** requiere sesión (`authGuard`, menú visible sólo con sesión). Muestra la foto o un avatar con la inicial, el nombre y el correo, el botón "Editar nombre y correo" (lleva a `/account/manage`), el selector de archivo y los botones "Subir" y "Quitar foto" (este último pide confirmación con `ConfirmationService`). Si la foto no se puede cargar por un error distinto de 404, muestra un aviso con "Reintentar".
+
+**Migración:** `AddProfilePhotos` crea la tabla `AppProfilePhotos` con índice único en `UserId`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
+
+**Pruebas:** `ProfilePhotoTests` (Domain: detección de JPEG, PNG y WebP, tamaño máximo, archivo de más de 512 KB, texto con nombre `.png`, archivo vacío, una imagen inválida no cambia la foto anterior, reemplazo y usuario obligatorio), `ProfilePhotoAppService_Tests` (EF Core: subir y leer, subir dos veces deja una sola foto —la última—, texto renombrado a `.png` rechazado sin tocar la foto anterior, más de 512 KB rechazado, aislamiento entre usuarios, borrar y después 404, borrar sin foto) y `ProfileComponent` (Angular: avatar con inicial sin foto, foto como URL de Blob, un archivo grande o que no es imagen no llama al servidor, la subida manda `FormData` con el campo `file`, Quitar pide confirmación y si se cancela no borra, borrar libera la URL, reintentar ante un error).
+
+### 🧾 Preferencias y advertencias (RF-03, RF-12)
+
+Cubre **RF-03** y **RF-12** (HU-01, HU-04): cada usuario declara los alérgenos e ingredientes que quiere vigilar, y el sistema le avisa cuando un producto coincide o no se puede verificar. **Las advertencias son informativas: no son un diagnóstico ni consejo médico** (regla 1).
+
+| Funcionalidad | AppService y método | Endpoint | Proxy | Pantalla |
+|---|---|---|---|---|
+| RF-03 ver mis preferencias | `DietaryPreferenceAppService.GetAsync` | `GET /api/app/dietary-preference` | `DietaryPreferenceService.get` | Mis preferencias (`/preferences`) |
+| RF-03 guardar mis preferencias | `DietaryPreferenceAppService.UpdateAsync` | `PUT /api/app/dietary-preference` | `DietaryPreferenceService.update` | Mis preferencias → Guardar |
+| RF-12 al abrir un producto | `ExternalProductAppService.GetByBarcodeAsync` (campo `preferences`) | `GET /api/app/external-product/by-barcode` | `ExternalProductService.getByBarcode` | Detalle de producto |
+| RF-12 al agregar a la despensa | `PantryItemAppService.CreateAsync` (campo `preferenceWarning`) | `POST /api/app/pantry-item` | `PantryItemService.create` | Detalle → "Agregar a mi despensa" |
+| RF-12 en el listado | `PantryItemAppService.GetListAsync` (campo `preferenceWarning`) | `GET /api/app/pantry-item` | `PantryItemService.getList` | Mi despensa |
+
+**Regla de evaluación** (`PreferenceMatcher`, Domain)
+
+| Situación | Estado | Qué ve el usuario |
+|---|---|---|
+| No vigila nada | `NoPreferences` | Enlace "Configurar preferencias" |
+| Un alérgeno vigilado está en las etiquetas del producto, o una palabra vigilada aparece en los ingredientes | `Match` | Advertencia con cada coincidencia ("Contiene: Leche") |
+| Sin coincidencias, pero falta un dato necesario | `NotVerifiable` | "No se puede verificar" y qué dato falta |
+| Sin coincidencias y con todos los datos | `NoMatch` | "Sin coincidencias según los datos disponibles" (nunca "apto" ni "seguro") |
+
+- **Alérgenos:** se comparan etiquetas exactas (`en:milk` = `en:milk`). Sólo se pueden vigilar los 14 de `DietaryPreferenceConsts.KnownAllergenTags`, la misma lista que `KNOWN_ALLERGENS` en Angular. Un alérgeno vigilado sólo es verificable si el producto informa al menos un alérgeno: Open Food Facts devuelve la lista vacía tanto si no tiene como si nadie la cargó (regla 2).
+- **Palabras de ingredientes:** se buscan dentro del texto de ingredientes sin distinguir mayúsculas, acentos ni espacios repetidos ("azúcar" encuentra "AZUCAR"). Sólo son verificables si el producto tiene ingredientes.
+- **Una coincidencia gana:** si hay `Match` se informa aunque falten otros datos, y además se aclara qué no se pudo verificar.
+- Es una clase pura: no usa la base ni el usuario actual, así que se prueba con casos fijos.
+
+**Modelo**
+- `DietaryPreference` (agregado): una fila por usuario (**índice único en `UserId`**), con los alérgenos, las palabras (hasta 20, de 2 a 50 caracteres, sin repetir) y `ShowAlerts` (encendido por defecto).
+- `PreferenceWarning`: una advertencia por ítem de despensa (**índice único en `PantryItemId`**), con estado (`Match` o `NotVerifiable`), coincidencias, datos faltantes e `IsActive`. Igual que en la tarea periódica de vencimientos (RF-15), la misma fila se crea, se actualiza, se desactiva y se reactiva; nunca se duplica. Si se elimina el ítem, se elimina su advertencia.
+- Es una entidad aparte de `PantryItemWarning`, porque aquélla exige una fecha de vencimiento.
+- `PreferenceWarningManager` (Domain) decide qué advertencias crear, actualizar o desactivar.
+- Tablas nuevas: `AppDietaryPreferences`, `AppPreferenceWarnings` (migración `AddDietaryPreferencesAndWarnings`).
+
+**Cuándo se evalúa**
+- **Al abrir el detalle:** se calcula en el momento con los mismos datos que se muestran, y **no se guarda**, porque el producto puede no estar en la despensa.
+- **Al agregar a la despensa:** se guarda la advertencia del ítem nuevo.
+- **Al guardar las preferencias:** se recalculan las advertencias de todos los ítems del usuario. Los consumidos quedan sin advertencia activa.
+- **Al consumir un ítem:** su advertencia se desactiva.
+- **"Mostrar alertas" apagado:** las preferencias y las advertencias se siguen guardando, pero el servidor no envía `preferences` ni `preferenceWarning`, así que la UI no muestra avisos.
+
+**Acceso**
+- `DietaryPreferenceAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
+- Las preferencias **no reciben un id de usuario**: siempre son las de `ICurrentUser`. No hay forma de leer ni cambiar las de otro.
+- Al recalcular, sólo se tocan los ítems del usuario actual.
+
+**Validación:** el dominio rechaza, con mensajes localizados, etiquetas fuera de la lista de 14, palabras vacías, de menos de 2 o más de 50 caracteres, repetidas (sin distinguir mayúsculas ni acentos) o más de 20 palabras. La pantalla repite esas reglas por usabilidad y no agrega una palabra inválida.
+
+**Pantallas**
+- **Mis preferencias (`/preferences`):** requiere sesión (`authGuard`, menú visible sólo con sesión). Casillas con los 14 alérgenos, una lista de palabras para agregar y quitar, el interruptor "Mostrar alertas en pantalla" y el botón Guardar. Tiene estados de carga y de error con "Reintentar" (`skipHandleError`), y muestra siempre la leyenda de la regla 1.
+- **Detalle de producto:** debajo de los datos, un recuadro según el estado (advertencia, no verificable o sin coincidencias), siempre con la leyenda de la regla 1. Si el usuario no tiene preferencias, un enlace para configurarlas.
+- **Mi despensa:** una etiqueta "Revisar: Leche, azúcar" en los ítems con coincidencias, o "No verificable".
+
+**Proxies:** los de `@proxy/preferences` y los campos nuevos de `external-products` y `pantries` siguen el formato de `abp generate-proxy`. Con el Host corriendo, volver a ejecutar `abp generate-proxy -t ng` en `angular` actualiza también `generate-proxy.json`.
+
+**Base de datos:** correr `SmartPantry.DbMigrator` para crear las dos tablas nuevas.
+
+**Pruebas:** `PreferenceMatcherTests` y `DietaryPreferenceTests` (Domain), la evaluación al abrir en `ExternalProductAppService_Tests` (Application, sin base) y `DietaryPreferenceAppService_Tests` (EF Core: guardado, validación, aislamiento entre usuarios y advertencias sin duplicados). En Angular, `PreferencesComponent` y los casos nuevos de `ProductDetailComponent` y `PantryComponent`, con el proxy mockeado.
+
+### 🌐 Integración con Open Food Facts (RF-05, RF-06)
+
+Base de **RF-05 (búsqueda por código)**: el backend consulta un producto por código de barras en Open Food Facts (Product Opener API v3) y devuelve un resultado propio. La búsqueda por texto (RF-06), el guardado (RF-08) y las pantallas se describen en [Catálogo de productos](#-catálogo-de-productos-rf-05-a-rf-10).
 
 **Endpoint propio:** `GET /api/app/external-product/by-barcode?Barcode={código}` (8 a 14 dígitos; otro formato devuelve HTTP 400).
 
@@ -76,86 +235,9 @@ Primer incremento de **RF-05 (búsqueda por código)**. El backend consulta un p
 - No se usan claves ni credenciales: la consulta es pública.
 - Las pruebas del AppService reemplazan el cliente por un mock (NSubstitute) y no dependen de Internet.
 
-**Todavía no incluido:** búsqueda por texto (RF-06), guardado del producto externo (RF-08), Angular y seguridad de usuarios.
+### 🔎 Catálogo de productos (RF-05 a RF-10)
 
-## ⏰ Worker de vencimientos (TP08)
-
-Implementa **RF-15 (tarea periódica)**: un proceso en segundo plano identifica ítems de despensa próximos a vencer y crea o actualiza sus advertencias sin duplicarlas.
-
-**Regla de vencimiento** (`ExpirationRule`)
-- **Umbral: 3 días**, con el día límite incluido. Con hoy = 21/10, un ítem que vence el 24/10 tiene advertencia y uno del 25/10 no.
-- **Vencidos:** mantienen la advertencia activa hasta que se consuman o se corrija la fecha.
-- **Sin fecha o consumidos:** no tienen advertencia; si tenían una, se desactiva.
-- **"Hoy" es la fecha calendario de Argentina** (`America/Argentina/Buenos_Aires`), calculada a partir de la hora UTC del servidor (`ArgentinaCalendar`). Las fechas de vencimiento se guardan como `date`, sin hora.
-
-**Modelo mínimo**
-- `Pantry` (agregado con `OwnerId`) contiene `PantryItem` (producto, estado y fecha de vencimiento opcional).
-- `PantryItemWarning` guarda una advertencia por ítem. Su clave lógica es `PantryItemId + Type`, y la base la refuerza con un **índice único**. La misma fila se actualiza, se desactiva y se reactiva; nunca se crea una segunda.
-- Tablas nuevas: `AppPantries`, `AppPantryItems`, `AppPantryItemWarnings`.
-
-**Diseño**
-- `ExpirationWarningWorker` (Application, `AsyncPeriodicBackgroundWorkerBase`) decide **cuándo** se ejecuta: corre una vez por hora y también al iniciar el Host. En cada ejecución resuelve el servicio desde el alcance propio de esa ejecución, abre una unidad de trabajo y registra los errores sin detener las ejecuciones siguientes.
-- `ExpirationWarningManager` (Domain) decide **qué** advertencias crear, actualizar, reactivar o desactivar. Recibe "hoy" como parámetro, así que se prueba con una fecha controlada y sin esperar el temporizador.
-- El propietario sale de los datos persistidos. El worker no usa `ICurrentUser`, porque en segundo plano no hay sesión HTTP.
-- **Ejecuciones cercanas:** si dos ejecuciones intentan crear la misma advertencia, el índice único rechaza la segunda, esa ejecución se registra como error y la siguiente encuentra la advertencia ya creada.
-- Las pruebas desactivan los background workers (`AbpBackgroundWorkerOptions.IsEnabled = false`), así que CI no espera al worker.
-
-**Datos locales:** al correr `SmartPantry.DbMigrator` se crea una "Despensa de prueba" del usuario `admin`, con un ítem por cada caso de la regla.
-
-**Todavía no incluido:** API para consultar o administrar la despensa y las advertencias. Espera a Seguridad, porque sin autorización cualquiera podría elegir o modificar el propietario de un ítem. Tampoco se incluyen la vista de vencimientos (RF-13), la administración de la despensa (RF-10, RF-11) ni el envío de correos.
-
-## 🔐 Login y seguridad (TP09)
-
-El backend usa el login de ABP (Account + Identity) y OpenIddict para emitir y validar los access tokens. No hay login propio ni Angular en esta etapa.
-
-| Funcionalidad | AppService y método | Endpoint | Acceso |
-|---|---|---|---|
-| RF-05 consulta externa | `ExternalProductAppService.GetByBarcodeAsync` | `GET /api/app/external-product/by-barcode` | Usuario autenticado |
-| RF-08 guardado interno | `ProductAppService.CreateAsync` (y el resto del CRUD) | `POST /api/app/product` | Usuario autenticado |
-| RF-04 listado de usuarios | `IdentityUserAppService.GetListAsync` (ABP) | `GET /api/identity/users` | Sólo con permisos de administración (`AbpIdentity.Users`) |
-
-- `ExternalProductAppService` y `ProductAppService` tienen `[Authorize]`; se quitó el `[AllowAnonymous]` transitorio de los TPs anteriores.
-- El worker de vencimientos (TP08) sigue funcionando sin usuario: no pasa por la API ni usa `ICurrentUser`.
-- **Swagger** ofrece dos formas de autorizar: `oidc` (inicia sesión en la pantalla de ABP con el cliente `SmartPantry_Swagger`) y `Bearer` (pegar un access token sin el prefijo `Bearer`).
-- Nunca se suben tokens, cookies ni contraseñas al código, al README ni a los PRs.
-
-## 🥫 Pantalla "Mi despensa" (TP10)
-
-Implementa **RF-11** en Angular: listar, editar, marcar como consumidos y eliminar los ítems propios, con **RF-09** aplicado a los datos faltantes. **RF-10** (agregar) queda disponible sólo en el BackEnd, sin pantalla.
-
-| Funcionalidad | AppService y método | Endpoint | Proxy (`@proxy/pantries`) |
-|---|---|---|---|
-| RF-11 listar ítems propios | `PantryItemAppService.GetListAsync` | `GET /api/app/pantry-item` | `PantryItemService.getList` |
-| RF-11 ver un ítem | `PantryItemAppService.GetAsync` | `GET /api/app/pantry-item/{id}` | `PantryItemService.get` |
-| RF-11 editar cantidad, unidad y vencimiento | `PantryItemAppService.UpdateAsync` | `PUT /api/app/pantry-item/{id}` | `PantryItemService.update` |
-| RF-11 marcar como consumido | `PantryItemAppService.ConsumeAsync` | `POST /api/app/pantry-item/{id}/consume` | `PantryItemService.consume` |
-| RF-11 eliminar | `PantryItemAppService.DeleteAsync` | `DELETE /api/app/pantry-item/{id}` | `PantryItemService.delete` |
-| RF-10 agregar (sólo BackEnd) | `PantryItemAppService.CreateAsync` | `POST /api/app/pantry-item` | `PantryItemService.create` (sin uso en la UI) |
-
-**Acceso**
-- `PantryItemAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
-- El propietario sale siempre de `ICurrentUser`. Antes de leer, editar, consumir o eliminar, se busca el ítem **dentro de las despensas del usuario actual**.
-- **Un ítem de otro usuario responde 404**, igual que uno inexistente, en todas las operaciones. Así la API no revela que el ítem existe.
-- La UI oculta el menú a quien no tiene sesión, pero eso no reemplaza la autorización: la protección está en el servidor.
-
-**Ítems consumidos (regla de negocio 6):** se **conservan como historial**. Por defecto el listado muestra sólo los disponibles; el interruptor "Mostrar consumidos" los agrega al final, atenuados y con la etiqueta "Consumido". Para quitar un ítem de la despensa hay que eliminarlo de forma explícita, con confirmación previa.
-
-**ListService:** el listado es paginado (`PagedResultDto`), así que la pantalla usa `ListService` para la paginación y la recarga después de cada operación.
-
-**Criterio de fechas:** las fechas de vencimiento son días calendario sin hora (`DateOnly` en el BackEnd, `"yyyy-MM-dd"` en el proxy). La UI las muestra con el formato del idioma de la aplicación y las convierte sin pasar por `Date`, para que la zona horaria no corra el día. **Coincide con el criterio del worker del TP08**, que compara contra el día calendario de Argentina.
-
-**Manejo de errores**
-- **Listado:** usa `skipHandleError: true`. La pantalla muestra su propio estado de error con un mensaje localizado y el botón "Reintentar", en lugar del modal global de ABP sobre una pantalla vacía.
-- **Editar, consumir y eliminar:** usan el manejo predeterminado de ABP, que muestra el mensaje del servidor de forma comprensible. Si el servidor rechaza una edición, el modal sigue abierto con lo ingresado.
-- No se muestran detalles técnicos ni códigos de estado como único mensaje.
-
-**Validación:** el servidor valida cantidad no negativa, unidad de hasta 16 caracteres y fecha válida. El formulario repite esas reglas por usabilidad, con los mensajes localizados de ABP, y no llama al servidor si hay errores.
-
-**Pruebas:** `yarn test --watch=false --browsers=ChromeHeadless` en `angular` (componente con el proxy mockeado) y la suite del BackEnd desde Test Explorer.
-
-## 🔎 Catálogo de productos (entrega final)
-
-Cubre **HU-02** y **HU-03**: buscar un producto por código o por texto, ver su detalle, guardarlo sin duplicados y agregarlo a la despensa. Completa la pantalla de **RF-10**, que en el TP10 quedó sólo en el BackEnd.
+Cubre **HU-02** y **HU-03**: buscar un producto por código o por texto, ver su detalle, guardarlo sin duplicados y agregarlo a la despensa. Incluye la pantalla de **RF-10** (agregar a la despensa).
 
 | Funcionalidad | AppService y método | Endpoint | Proxy | Pantalla |
 |---|---|---|---|---|
@@ -194,71 +276,47 @@ Cubre **HU-02** y **HU-03**: buscar un producto por código o por texto, ver su 
 
 **Pantallas**
 - **Buscar productos (`/products`):** un solo campo. Con 8 a 14 dígitos va directo al detalle; con cualquier otro texto busca por nombre, marca o categoría, así que no hace falta conocer códigos. Usa `ListService` para paginar. El texto buscado queda en la URL (`?q=`), así que "Volver a la búsqueda" conserva los resultados.
-- **Detalle (`/products/:barcode`):** muestra los datos de RF-07 y el botón "Agregar a mi despensa". El modal pide cantidad, unidad y vencimiento, todos opcionales, con las mismas validaciones que la edición del TP10.
+- **Detalle (`/products/:barcode`):** muestra los datos de RF-07 y el botón "Agregar a mi despensa". El modal pide cantidad, unidad y vencimiento, todos opcionales, con las mismas validaciones que la edición en "Mi despensa".
 - Las dos pantallas requieren sesión (`authGuard`, menú visible sólo con sesión) y muestran la leyenda de la fuente: *"Datos de Open Food Facts… SmartPantry no ofrece consejo médico"*.
 - **Errores:** la búsqueda y el detalle usan `skipHandleError` y muestran su propio estado con "Reintentar". "Agregar" usa el manejo predeterminado de ABP, que muestra el mensaje del servidor, por ejemplo "Open Food Facts no está disponible", y deja el modal abierto con lo ingresado.
 
 **Base de datos:** la migración `AddProductCatalogDetails` agrega las columnas de RF-07, hace opcional la marca y crea el índice único. Si una base local ya tenía dos productos con el mismo código, la migración falla al crear el índice: hay que borrar o corregir el duplicado y volver a correr `SmartPantry.DbMigrator`.
 
-## 🧾 Preferencias y advertencias (Parte 2)
+### 🥫 Mi despensa (RF-11)
 
-Cubre **RF-03** y **RF-12** (HU-01, HU-04): cada usuario declara los alérgenos e ingredientes que quiere vigilar, y el sistema le avisa cuando un producto coincide o no se puede verificar. **Las advertencias son informativas: no son un diagnóstico ni consejo médico** (regla 1).
+Implementa **RF-11** en Angular: listar, editar, marcar como consumidos y eliminar los ítems propios, con **RF-09** aplicado a los datos faltantes. El alta de ítems (**RF-10**) se hace desde el detalle de un producto (ver [Catálogo de productos](#-catálogo-de-productos-rf-05-a-rf-10)).
 
-| Funcionalidad | AppService y método | Endpoint | Proxy | Pantalla |
-|---|---|---|---|---|
-| RF-03 ver mis preferencias | `DietaryPreferenceAppService.GetAsync` | `GET /api/app/dietary-preference` | `DietaryPreferenceService.get` | Mis preferencias (`/preferences`) |
-| RF-03 guardar mis preferencias | `DietaryPreferenceAppService.UpdateAsync` | `PUT /api/app/dietary-preference` | `DietaryPreferenceService.update` | Mis preferencias → Guardar |
-| RF-12 al abrir un producto | `ExternalProductAppService.GetByBarcodeAsync` (campo `preferences`) | `GET /api/app/external-product/by-barcode` | `ExternalProductService.getByBarcode` | Detalle de producto |
-| RF-12 al agregar a la despensa | `PantryItemAppService.CreateAsync` (campo `preferenceWarning`) | `POST /api/app/pantry-item` | `PantryItemService.create` | Detalle → "Agregar a mi despensa" |
-| RF-12 en el listado | `PantryItemAppService.GetListAsync` (campo `preferenceWarning`) | `GET /api/app/pantry-item` | `PantryItemService.getList` | Mi despensa |
-
-**Regla de evaluación** (`PreferenceMatcher`, Domain)
-
-| Situación | Estado | Qué ve el usuario |
-|---|---|---|
-| No vigila nada | `NoPreferences` | Enlace "Configurar preferencias" |
-| Un alérgeno vigilado está en las etiquetas del producto, o una palabra vigilada aparece en los ingredientes | `Match` | Advertencia con cada coincidencia ("Contiene: Leche") |
-| Sin coincidencias, pero falta un dato necesario | `NotVerifiable` | "No se puede verificar" y qué dato falta |
-| Sin coincidencias y con todos los datos | `NoMatch` | "Sin coincidencias según los datos disponibles" (nunca "apto" ni "seguro") |
-
-- **Alérgenos:** se comparan etiquetas exactas (`en:milk` = `en:milk`). Sólo se pueden vigilar los 14 de `DietaryPreferenceConsts.KnownAllergenTags`, la misma lista que `KNOWN_ALLERGENS` en Angular. Un alérgeno vigilado sólo es verificable si el producto informa al menos un alérgeno: Open Food Facts devuelve la lista vacía tanto si no tiene como si nadie la cargó (regla 2).
-- **Palabras de ingredientes:** se buscan dentro del texto de ingredientes sin distinguir mayúsculas, acentos ni espacios repetidos ("azúcar" encuentra "AZUCAR"). Sólo son verificables si el producto tiene ingredientes.
-- **Una coincidencia gana:** si hay `Match` se informa aunque falten otros datos, y además se aclara qué no se pudo verificar.
-- Es una clase pura: no usa la base ni el usuario actual, así que se prueba con casos fijos.
-
-**Modelo**
-- `DietaryPreference` (agregado): una fila por usuario (**índice único en `UserId`**), con los alérgenos, las palabras (hasta 20, de 2 a 50 caracteres, sin repetir) y `ShowAlerts` (encendido por defecto).
-- `PreferenceWarning`: una advertencia por ítem de despensa (**índice único en `PantryItemId`**), con estado (`Match` o `NotVerifiable`), coincidencias, datos faltantes e `IsActive`. Igual que en el TP08, la misma fila se crea, se actualiza, se desactiva y se reactiva; nunca se duplica. Si se elimina el ítem, se elimina su advertencia.
-- Es una entidad aparte de `PantryItemWarning`, porque aquélla exige una fecha de vencimiento.
-- `PreferenceWarningManager` (Domain) decide qué advertencias crear, actualizar o desactivar.
-- Tablas nuevas: `AppDietaryPreferences`, `AppPreferenceWarnings` (migración `AddDietaryPreferencesAndWarnings`).
-
-**Cuándo se evalúa**
-- **Al abrir el detalle:** se calcula en el momento con los mismos datos que se muestran, y **no se guarda**, porque el producto puede no estar en la despensa.
-- **Al agregar a la despensa:** se guarda la advertencia del ítem nuevo.
-- **Al guardar las preferencias:** se recalculan las advertencias de todos los ítems del usuario. Los consumidos quedan sin advertencia activa.
-- **Al consumir un ítem:** su advertencia se desactiva.
-- **"Mostrar alertas" apagado:** las preferencias y las advertencias se siguen guardando, pero el servidor no envía `preferences` ni `preferenceWarning`, así que la UI no muestra avisos.
+| Funcionalidad | AppService y método | Endpoint | Proxy (`@proxy/pantries`) |
+|---|---|---|---|
+| RF-11 listar ítems propios | `PantryItemAppService.GetListAsync` | `GET /api/app/pantry-item` | `PantryItemService.getList` |
+| RF-11 ver un ítem | `PantryItemAppService.GetAsync` | `GET /api/app/pantry-item/{id}` | `PantryItemService.get` |
+| RF-11 editar cantidad, unidad y vencimiento | `PantryItemAppService.UpdateAsync` | `PUT /api/app/pantry-item/{id}` | `PantryItemService.update` |
+| RF-11 marcar como consumido | `PantryItemAppService.ConsumeAsync` | `POST /api/app/pantry-item/{id}/consume` | `PantryItemService.consume` |
+| RF-11 eliminar | `PantryItemAppService.DeleteAsync` | `DELETE /api/app/pantry-item/{id}` | `PantryItemService.delete` |
+| RF-10 agregar | `PantryItemAppService.CreateAsync` | `POST /api/app/pantry-item` | `PantryItemService.create` (desde el detalle de producto) |
 
 **Acceso**
-- `DietaryPreferenceAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
-- Las preferencias **no reciben un id de usuario**: siempre son las de `ICurrentUser`. No hay forma de leer ni cambiar las de otro.
-- Al recalcular, sólo se tocan los ítems del usuario actual.
+- `PantryItemAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
+- El propietario sale siempre de `ICurrentUser`. Antes de leer, editar, consumir o eliminar, se busca el ítem **dentro de las despensas del usuario actual**.
+- **Un ítem de otro usuario responde 404**, igual que uno inexistente, en todas las operaciones. Así la API no revela que el ítem existe.
+- La UI oculta el menú a quien no tiene sesión, pero eso no reemplaza la autorización: la protección está en el servidor.
 
-**Validación:** el dominio rechaza, con mensajes localizados, etiquetas fuera de la lista de 14, palabras vacías, de menos de 2 o más de 50 caracteres, repetidas (sin distinguir mayúsculas ni acentos) o más de 20 palabras. La pantalla repite esas reglas por usabilidad y no agrega una palabra inválida.
+**Ítems consumidos (regla de negocio 6):** se **conservan como historial**. Por defecto el listado muestra sólo los disponibles; el interruptor "Mostrar consumidos" los agrega al final, atenuados y con la etiqueta "Consumido". Para quitar un ítem de la despensa hay que eliminarlo de forma explícita, con confirmación previa.
 
-**Pantallas**
-- **Mis preferencias (`/preferences`):** requiere sesión (`authGuard`, menú visible sólo con sesión). Casillas con los 14 alérgenos, una lista de palabras para agregar y quitar, el interruptor "Mostrar alertas en pantalla" y el botón Guardar. Tiene estados de carga y de error con "Reintentar" (`skipHandleError`), y muestra siempre la leyenda de la regla 1.
-- **Detalle de producto:** debajo de los datos, un recuadro según el estado (advertencia, no verificable o sin coincidencias), siempre con la leyenda de la regla 1. Si el usuario no tiene preferencias, un enlace para configurarlas.
-- **Mi despensa:** una etiqueta "Revisar: Leche, azúcar" en los ítems con coincidencias, o "No verificable".
+**ListService:** el listado es paginado (`PagedResultDto`), así que la pantalla usa `ListService` para la paginación y la recarga después de cada operación.
 
-**Proxies:** los de `@proxy/preferences` y los campos nuevos de `external-products` y `pantries` siguen el formato de `abp generate-proxy`. Con el Host corriendo, volver a ejecutar `abp generate-proxy -t ng` en `angular` actualiza también `generate-proxy.json`.
+**Criterio de fechas:** las fechas de vencimiento son días calendario sin hora (`DateOnly` en el BackEnd, `"yyyy-MM-dd"` en el proxy). La UI las muestra con el formato del idioma de la aplicación y las convierte sin pasar por `Date`, para que la zona horaria no corra el día. **Coincide con el criterio de la tarea periódica (RF-15)**, que compara contra el día calendario de Argentina.
 
-**Base de datos:** correr `SmartPantry.DbMigrator` para crear las dos tablas nuevas.
+**Manejo de errores**
+- **Listado:** usa `skipHandleError: true`. La pantalla muestra su propio estado de error con un mensaje localizado y el botón "Reintentar", en lugar del modal global de ABP sobre una pantalla vacía.
+- **Editar, consumir y eliminar:** usan el manejo predeterminado de ABP, que muestra el mensaje del servidor de forma comprensible. Si el servidor rechaza una edición, el modal sigue abierto con lo ingresado.
+- No se muestran detalles técnicos ni códigos de estado como único mensaje.
 
-**Pruebas:** `PreferenceMatcherTests` y `DietaryPreferenceTests` (Domain), la evaluación al abrir en `ExternalProductAppService_Tests` (Application, sin base) y `DietaryPreferenceAppService_Tests` (EF Core: guardado, validación, aislamiento entre usuarios y advertencias sin duplicados). En Angular, `PreferencesComponent` y los casos nuevos de `ProductDetailComponent` y `PantryComponent`, con el proxy mockeado.
+**Validación:** el servidor valida cantidad no negativa, unidad de hasta 16 caracteres y fecha válida. El formulario repite esas reglas por usabilidad, con los mensajes localizados de ABP, y no llama al servidor si hay errores.
 
-## ⏳ Vencimientos en "Mi despensa" (RF-13)
+**Pruebas:** `yarn test --watch=false --browsers=ChromeHeadless` en `angular` (componente con el proxy mockeado) y la suite del BackEnd desde Test Explorer.
+
+### ⏳ Vencimientos en "Mi despensa" (RF-13)
 
 Completa **HU-04** en la parte de vencimientos: la pantalla "Mi despensa" identifica los ítems **vencidos** y **próximos a vencer**, muestra un resumen y permite filtrar sólo esos ítems.
 
@@ -268,7 +326,7 @@ Completa **HU-04** en la parte de vencimientos: la pantalla "Mi despensa" identi
 | Filtro "Sólo vencidos o por vencer" | `PantryItemAppService.GetListAsync` con `OnlyExpiring = true` | `GET /api/app/pantry-item?OnlyExpiring=true` | `PantryItemService.getList({ onlyExpiring: true })` |
 | Resumen por estado | `PantryItemAppService.GetExpirationSummaryAsync` | `GET /api/app/pantry-item/expiration-summary` | `PantryItemService.getExpirationSummary` |
 
-**Umbral y regla (fijados por el equipo):** el umbral es de **3 días** (`ExpirationWarningConsts.ThresholdDays`), con el **día límite incluido**: si hoy es 21/10, un ítem que vence el 24/10 está "por vencer" y uno del 25/10 no. Un ítem que vence **hoy** está "por vencer"; desde el día siguiente está "vencido". El estado se calcula con `ExpirationRule.GetStatus`, que usa el mismo límite que `ExpirationRule.RequiresWarning`, la regla del worker del TP08: **un ítem se muestra como vencido o por vencer si y sólo si el worker genera su advertencia**. Una prueba de dominio comprueba esa coincidencia.
+**Umbral y regla (fijados por el equipo):** el umbral es de **3 días** (`ExpirationWarningConsts.ThresholdDays`), con el **día límite incluido**: si hoy es 21/10, un ítem que vence el 24/10 está "por vencer" y uno del 25/10 no. Un ítem que vence **hoy** está "por vencer"; desde el día siguiente está "vencido". El estado se calcula con `ExpirationRule.GetStatus`, que usa el mismo límite que `ExpirationRule.RequiresWarning`, la misma regla de la tarea periódica (RF-15): **un ítem se muestra como vencido o por vencer si y sólo si el worker genera su advertencia**. Una prueba de dominio comprueba esa coincidencia.
 
 | Estado (`ExpirationStatus`) | Cuándo |
 |---|---|
@@ -293,7 +351,7 @@ Completa **HU-04** en la parte de vencimientos: la pantalla "Mi despensa" identi
 
 **Proxies:** los cambios de `@proxy/pantries` siguen el formato de `abp generate-proxy`. Con el Host corriendo, ejecutar `abp generate-proxy -t ng` en `angular` actualiza también `generate-proxy.json`.
 
-## 📝 Notas privadas (RF-14)
+### 📝 Notas privadas (RF-14)
 
 Cubre **RF-14** y **HU-06**: cada usuario puede guardar una nota privada sobre un producto de su despensa, por ejemplo "comprar la versión sin TACC" o "no volver a comprar". Sólo él puede verla y editarla (regla de negocio 3).
 
@@ -328,7 +386,33 @@ Cubre **RF-14** y **HU-06**: cada usuario puede guardar una nota privada sobre u
 
 **Pruebas:** `ProductNoteTests` (Domain: recorte, vacío, largo máximo), `ProductNoteAppService_Tests` (EF Core: guardar y leer, actualizar sin duplicar, texto vacío, largo máximo, 404 fuera de la despensa, aislamiento entre usuarios, nota conservada al consumir o eliminar, nota en cada ítem del producto) y `PantryComponent` (Angular: nota como texto, modal precargado, largo máximo, guardar, error del servidor y borrado con confirmación).
 
-## 📊 Métricas de integración (HU-05)
+### ⏰ Tarea periódica de vencimientos (RF-15)
+
+Implementa **RF-15 (tarea periódica)**: un proceso en segundo plano identifica ítems de despensa próximos a vencer y crea o actualiza sus advertencias sin duplicarlas.
+
+**Regla de vencimiento** (`ExpirationRule`)
+- **Umbral: 3 días**, con el día límite incluido. Con hoy = 21/10, un ítem que vence el 24/10 tiene advertencia y uno del 25/10 no.
+- **Vencidos:** mantienen la advertencia activa hasta que se consuman o se corrija la fecha.
+- **Sin fecha o consumidos:** no tienen advertencia; si tenían una, se desactiva.
+- **"Hoy" es la fecha calendario de Argentina** (`America/Argentina/Buenos_Aires`), calculada a partir de la hora UTC del servidor (`ArgentinaCalendar`). Las fechas de vencimiento se guardan como `date`, sin hora.
+
+**Modelo mínimo**
+- `Pantry` (agregado con `OwnerId`) contiene `PantryItem` (producto, estado y fecha de vencimiento opcional).
+- `PantryItemWarning` guarda una advertencia por ítem. Su clave lógica es `PantryItemId + Type`, y la base la refuerza con un **índice único**. La misma fila se actualiza, se desactiva y se reactiva; nunca se crea una segunda.
+- Tablas nuevas: `AppPantries`, `AppPantryItems`, `AppPantryItemWarnings`.
+
+**Diseño**
+- `ExpirationWarningWorker` (Application, `AsyncPeriodicBackgroundWorkerBase`) decide **cuándo** se ejecuta: corre una vez por hora y también al iniciar el Host. En cada ejecución resuelve el servicio desde el alcance propio de esa ejecución, abre una unidad de trabajo y registra los errores sin detener las ejecuciones siguientes.
+- `ExpirationWarningManager` (Domain) decide **qué** advertencias crear, actualizar, reactivar o desactivar. Recibe "hoy" como parámetro, así que se prueba con una fecha controlada y sin esperar el temporizador.
+- El propietario sale de los datos persistidos. El worker no usa `ICurrentUser`, porque en segundo plano no hay sesión HTTP.
+- **Ejecuciones cercanas:** si dos ejecuciones intentan crear la misma advertencia, el índice único rechaza la segunda, esa ejecución se registra como error y la siguiente encuentra la advertencia ya creada.
+- Las pruebas desactivan los background workers (`AbpBackgroundWorkerOptions.IsEnabled = false`), así que CI no espera al worker.
+
+**Datos locales:** al correr `SmartPantry.DbMigrator` se crea una "Despensa de prueba" del usuario `admin`, con un ítem por cada caso de la regla.
+
+La consulta de los ítems vencidos o por vencer desde la pantalla está en [Vencimientos en "Mi despensa"](#-vencimientos-en-mi-despensa-rf-13).
+
+### 📊 Métricas de integración (HU-05)
 
 Cubre **HU-05**: un administrador consulta métricas de las llamadas a Open Food Facts para detectar errores y uso excesivo. También cumple la **regla 5** (las búsquedas externas se registran para métricas) y el RNF de **Observabilidad** (duración, resultado y tipo de cada llamada).
 
@@ -362,37 +446,59 @@ Cubre **HU-05**: un administrador consulta métricas de las llamadas a Open Food
 
 **Pruebas:** `ExternalApiCallTests` (Domain: datos guardados, duración negativa, qué resultados son error), `ExternalApiCallRecorder_Tests` (EF Core: guarda la llamada y la conserva aunque la unidad de trabajo de afuera no se complete), `IntegrationMetricsAppService_Tests` (EF Core: totales, porcentaje de error y 429, "no encontrado" no cuenta como error, período y días sin llamadas, últimos errores ordenados y limitados, período vacío, permiso exigido) e `IntegrationMetricsComponent` (Angular: período por defecto, totales y tablas, barras por día sin correr la fecha, cambio de período, vacío y error con reintento). Como las pruebas aprueban cualquier permiso (`AddAlwaysAllowAuthorization`), el 403 se verifica a mano con un usuario estándar.
 
-## 👤 Foto de perfil (RF-02)
+## 📸 Evidencia de la integración con Open Food Facts
 
-Completa **RF-02**: el nombre visible y el correo ya se editaban en la pantalla "Administrar cuenta" del módulo Account de ABP (`/account/manage`); ahora cada usuario puede subir una **foto de perfil opcional** desde "Mi perfil".
+Capturas tomadas con la aplicación corriendo en local, contra la API pública de Open Food Facts. Las imágenes están en [`docs/evidencia/`](docs/evidencia/).
 
-| Funcionalidad | AppService y método | Endpoint | Cliente Angular |
-|---|---|---|---|
-| Ver mi foto | `ProfilePhotoAppService.GetAsync` | `GET /api/app/profile-photo` | `ProfilePhotoService.get` (`app/profile`) |
-| Subir o reemplazar mi foto | `ProfilePhotoAppService.UploadAsync(IRemoteStreamContent file)` | `POST /api/app/profile-photo/upload` (multipart/form-data, campo `file`) | `ProfilePhotoService.upload` |
-| Quitar mi foto | `ProfilePhotoAppService.DeleteAsync` | `DELETE /api/app/profile-photo` | `ProfilePhotoService.delete` |
-| Editar nombre y correo | Módulo Account de ABP | `/account/manage` | Botón "Editar nombre y correo" |
+### Búsqueda por código de barras (RF-05, RF-07)
+Buscar productos → un código de 8 a 14 dígitos → detalle del producto.
 
-**Decisiones del equipo**
+![Detalle de un producto buscado por código](docs/evidencia/busqueda-codigo.png)
 
-| Decisión | Por qué |
-|---|---|
-| Entidad propia `ProfilePhoto` (`BasicAggregateRoot<Guid>`) con `UserId` (índice único), `ContentType` y `Content` | Una foto por usuario. Guardarla en la base evita sumar el módulo BLOB Storing por un solo archivo |
-| Máximo **512 KB**; sólo **JPEG, PNG o WebP** (`ProfilePhotoConsts`) | Una foto de perfil no necesita más, y la base no crece sin control |
-| El tipo se decide por los **primeros bytes** del archivo (JPEG `FF D8 FF`, PNG `89 50 4E 47`, WebP `RIFF....WEBP`), no por la extensión ni por el Content-Type | Ambos los controla el cliente: un `.txt` renombrado a `.png` se rechaza |
-| Ningún endpoint recibe un id de usuario: todo sale de `ICurrentUser` | Nadie puede leer ni cambiar la foto de otro (regla 3) |
-| Sin foto, `GET` responde **404** y la pantalla muestra un avatar con la inicial | RF-02 dice "foto opcional": no tener foto es un estado válido |
-| Subir dos veces **reemplaza** la foto | El índice único en `UserId` garantiza una sola fila por usuario |
-| Cliente Angular escrito a mano (`ProfilePhotoService` con `RestService`) en lugar del proxy generado | El proxy de ABP no arma bien la subida multipart ni pide la respuesta como Blob |
+### Búsqueda por texto (RF-06)
+Buscar productos → un nombre, marca o categoría → lista paginada de resultados.
 
-**Acceso**
-- `ProfilePhotoAppService` tiene `[Authorize]`: sin sesión ni token responde **401**.
-- La foto se pide con `HttpClient` (`responseType: 'blob'`) y se muestra con `URL.createObjectURL`. Un `<img src="/api/app/profile-photo">` directo no manda el token y respondería 401. La URL se libera con `URL.revokeObjectURL` al reemplazar la foto o al salir de la pantalla.
+![Resultados de una búsqueda por texto](docs/evidencia/busqueda-texto.png)
 
-**Validación:** el dominio (`ProfilePhoto.SetContent`) rechaza archivos vacíos, de más de 512 KB o con una firma que no sea JPEG, PNG ni WebP, con el mensaje localizado `SmartPantry:ProfilePhotos:InvalidImage`. Si la imagen nueva no es válida, la foto anterior queda como estaba. El AppService lee como máximo 512 KB + 1 byte, así no carga a memoria un archivo enorme. La pantalla repite el control de tamaño y tipo para avisar rápido, sin llamar al servidor; el control que vale es el del servidor.
+### Log de las llamadas
+Cada llamada queda en el log del Host (`src/SmartPantry.HttpApi.Host/Logs/logs.txt` y la consola) con el formato `Open Food Facts - {Call}: {Result} ({ElapsedMilliseconds} ms)`. Para las búsquedas por código se registra el código de barras (es un dato público del producto); para las búsquedas por texto sólo se registra la página, nunca el texto buscado. La respuesta del proveedor no se registra.
 
-**Pantalla "Mi perfil" (`/profile`):** requiere sesión (`authGuard`, menú visible sólo con sesión). Muestra la foto o un avatar con la inicial, el nombre y el correo, el botón "Editar nombre y correo" (lleva a `/account/manage`), el selector de archivo y los botones "Subir" y "Quitar foto" (este último pide confirmación con `ConfirmationService`). Si la foto no se puede cargar por un error distinto de 404, muestra un aviso con "Reintentar".
+![Líneas "Open Food Facts - ..." en el log del Host](docs/evidencia/log-open-food-facts.png)
 
-**Migración:** `AddProfilePhotos` crea la tabla `AppProfilePhotos` con índice único en `UserId`. Aplicarla con DbMigrator desde `src/SmartPantry.DbMigrator` (`dotnet run`).
+### Métricas para el administrador (HU-05)
+Administración → Métricas de integración.
 
-**Pruebas:** `ProfilePhotoTests` (Domain: detección de JPEG, PNG y WebP, tamaño máximo, archivo de más de 512 KB, texto con nombre `.png`, archivo vacío, una imagen inválida no cambia la foto anterior, reemplazo y usuario obligatorio), `ProfilePhotoAppService_Tests` (EF Core: subir y leer, subir dos veces deja una sola foto —la última—, texto renombrado a `.png` rechazado sin tocar la foto anterior, más de 512 KB rechazado, aislamiento entre usuarios, borrar y después 404, borrar sin foto) y `ProfileComponent` (Angular: avatar con inicial sin foto, foto como URL de Blob, un archivo grande o que no es imagen no llama al servidor, la subida manda `FormData` con el campo `file`, Quitar pide confirmación y si se cancela no borra, borrar libera la URL, reintentar ante un error).
+![Pantalla de métricas de integración](docs/evidencia/metricas.png)
+
+### Registro en la base
+Filas de `AppExternalApiCalls`: tipo, resultado, código HTTP, duración y fecha, sin datos del usuario ni de la búsqueda (regla 5).
+
+```sql
+SELECT TOP 10 CreationTime, Type, Result, HttpStatusCode, DurationMs
+FROM AppExternalApiCalls
+ORDER BY CreationTime DESC;
+```
+
+![Filas de AppExternalApiCalls en SSMS](docs/evidencia/app-external-api-calls.png)
+
+`Type` y `Result` se guardan como números: `Type` 0 = código de barras, 1 = búsqueda por texto; `Result` 0 = correcta, 1 = no encontrado, 2 = límite de solicitudes (429), 3 = error HTTP, 4 = tiempo agotado, 5 = sin conexión, 6 = respuesta no interpretable.
+
+## 🧪 Pruebas y CI
+
+**Comandos (los mismos que corre la CI):**
+
+| Parte | Comando | Resultado |
+|---|---|---|
+| Backend: restaurar | `dotnet restore ./SmartPantry.slnx` | |
+| Backend: compilar | `dotnet build ./SmartPantry.slnx --configuration Release --no-restore` | Sin errores |
+| Backend: probar | `dotnet test ./SmartPantry.slnx --configuration Release --no-build` | **187 pruebas en verde**: Domain 90, Application 23, EF Core 74 |
+| Angular: compilar | `yarn build` (en `angular/`) | Build de producción OK |
+| Angular: probar | `yarn test --watch=false --browsers=ChromeHeadless` | **78 pruebas en verde** |
+
+**Qué cubre cada proyecto**
+- `SmartPantry.Domain.Tests`: reglas puras del dominio (vencimientos, calendario de Argentina, preferencias, notas, foto de perfil, métricas), sin base de datos.
+- `SmartPantry.Application.Tests`: AppServices que no necesitan base, como la consulta a Open Food Facts con el cliente reemplazado por un mock (NSubstitute). **Ninguna prueba depende de Internet.**
+- `SmartPantry.EntityFrameworkCore.Tests`: AppServices y repositorios contra una base SQLite en memoria: propiedad de los datos, aislamiento entre usuarios, índices únicos y métricas.
+- Angular: cada pantalla tiene su spec (Jasmine + Karma), con los proxies reemplazados por mocks.
+
+**CI (`.github/workflows/ci.yml`):** corre en cada push a `main` y `feature/*`, y en cada PR a `main` y `stg`. Tiene dos trabajos en paralelo: `build-backend` (.NET 10: compilar y probar) y `build-frontend` (Node 24: instalar, compilar y probar Angular). Los background workers están desactivados en las pruebas, así que la CI no espera a la tarea periódica.
