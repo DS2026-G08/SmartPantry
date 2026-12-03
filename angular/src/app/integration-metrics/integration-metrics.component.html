@@ -1,0 +1,210 @@
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">{{ '::Menu:IntegrationMetrics' | abpLocalization }}</h5>
+  </div>
+
+  <div class="card-body">
+    <p class="text-muted mb-2">{{ '::Metrics:Intro' | abpLocalization }}</p>
+    <!-- Regla 5: se aclara qué se guarda y qué no. -->
+    <p class="small text-muted mb-3" data-test="metrics-privacy">
+      <i class="fa fa-lock me-1" aria-hidden="true"></i>{{ '::Metrics:PrivacyNotice' | abpLocalization }}
+    </p>
+
+    <div
+      class="btn-group flex-wrap mb-4"
+      role="group"
+      data-test="metrics-periods"
+      [attr.aria-label]="'::Metrics:Period' | abpLocalization"
+    >
+      @for (option of periods; track option) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [class.btn-primary]="option === period()"
+          [class.btn-outline-primary]="option !== period()"
+          [attr.aria-pressed]="option === period()"
+          [attr.data-test]="'metrics-period-' + option"
+          (click)="selectPeriod(option)"
+        >
+          {{ periodKey(option) | abpLocalization }}
+        </button>
+      }
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <div class="text-center text-muted py-4" data-test="metrics-loading" role="status">
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+          {{ '::Metrics:Loading' | abpLocalization }}
+        </div>
+      }
+
+      @case ('error') {
+        <div
+          class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0"
+          data-test="metrics-error"
+          role="alert"
+        >
+          <span>{{ '::Metrics:LoadError' | abpLocalization }}</span>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()" data-test="metrics-retry">
+            <i class="fa fa-redo me-1" aria-hidden="true"></i>{{ '::Pantry:Retry' | abpLocalization }}
+          </button>
+        </div>
+      }
+
+      @case ('loaded') {
+        @if (metrics(); as m) {
+          @if (isEmpty()) {
+            <div class="text-center text-muted py-4" data-test="metrics-empty">
+              <i class="fa fa-chart-bar fa-2x mb-2 d-block" aria-hidden="true"></i>
+              {{ '::Metrics:Empty' | abpLocalization }}
+            </div>
+          } @else {
+            <div class="row g-3 mb-4" data-test="metrics-summary">
+              <div class="col-6 col-lg-3">
+                <div class="border rounded p-3 h-100">
+                  <div class="small text-muted">{{ '::Metrics:TotalCalls' | abpLocalization }}</div>
+                  <div class="fs-4 fw-semibold" data-test="metrics-total">{{ m.totalCalls }}</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg-3">
+                <div class="border rounded p-3 h-100" [class.border-danger]="(m.errorCalls ?? 0) > 0">
+                  <div class="small text-muted">{{ '::Metrics:ErrorRate' | abpLocalization }}</div>
+                  <div class="fs-4 fw-semibold" data-test="metrics-error-rate">{{ m.errorRate }} %</div>
+                  <div class="small text-muted">{{ '::Metrics:ErrorCount' | abpLocalization: '' + m.errorCalls }}</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg-3">
+                <div class="border rounded p-3 h-100" [class.border-warning]="(m.rateLimitedCalls ?? 0) > 0">
+                  <div class="small text-muted">{{ '::Metrics:RateLimited' | abpLocalization }}</div>
+                  <div class="fs-4 fw-semibold" data-test="metrics-rate-limited">{{ m.rateLimitedCalls }}</div>
+                  <div class="small text-muted">{{ '::Metrics:RateLimitedHint' | abpLocalization }}</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg-3">
+                <div class="border rounded p-3 h-100">
+                  <div class="small text-muted">{{ '::Metrics:AverageDuration' | abpLocalization }}</div>
+                  <div class="fs-4 fw-semibold" data-test="metrics-average">
+                    {{ m.averageDurationMs }} ms
+                  </div>
+                  <div class="small text-muted">{{ '::Metrics:MaxDuration' | abpLocalization: '' + m.maxDurationMs }}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-4 mb-4">
+              <div class="col-12 col-lg-6">
+                <h6 class="fw-semibold">{{ '::Metrics:ByType' | abpLocalization }}</h6>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0" data-test="metrics-by-type">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ '::Metrics:Type' | abpLocalization }}</th>
+                        <th scope="col" class="text-end">{{ '::Metrics:Calls' | abpLocalization }}</th>
+                        <th scope="col" class="text-end">{{ '::Metrics:Errors' | abpLocalization }}</th>
+                        <th scope="col" class="text-end">{{ '::Metrics:AverageDuration' | abpLocalization }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of m.byType; track row.type) {
+                        <tr>
+                          <td>{{ typeKey(row.type) | abpLocalization }}</td>
+                          <td class="text-end">{{ row.calls }}</td>
+                          <td class="text-end">{{ row.errors }}</td>
+                          <td class="text-end">{{ row.averageDurationMs }} ms</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12 col-lg-6">
+                <h6 class="fw-semibold">{{ '::Metrics:ByResult' | abpLocalization }}</h6>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0" data-test="metrics-by-result">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ '::Metrics:Result' | abpLocalization }}</th>
+                        <th scope="col" class="text-end">{{ '::Metrics:Calls' | abpLocalization }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of m.byResult; track row.result) {
+                        <tr>
+                          <td>{{ resultKey(row.result) | abpLocalization }}</td>
+                          <td class="text-end">{{ row.calls }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <h6 class="fw-semibold">{{ '::Metrics:ByDay' | abpLocalization }}</h6>
+            <div class="table-responsive mb-4">
+              <table class="table table-sm align-middle mb-0" data-test="metrics-by-day">
+                <thead>
+                  <tr>
+                    <th scope="col" class="metrics__day">{{ '::Metrics:Date' | abpLocalization }}</th>
+                    <th scope="col">{{ '::Metrics:Calls' | abpLocalization }}</th>
+                    <th scope="col" class="text-end">{{ '::Metrics:Errors' | abpLocalization }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (day of m.byDay; track day.date) {
+                    <tr data-test="metrics-day">
+                      <td class="metrics__day">{{ formatDay(day.date) }}</td>
+                      <td>
+                        <div class="d-flex align-items-center gap-2">
+                          <div class="metrics__bar-track flex-grow-1" aria-hidden="true">
+                            <div class="metrics__bar" [style.width.%]="barWidth(day.calls)"></div>
+                          </div>
+                          <span class="metrics__count">{{ day.calls }}</span>
+                        </div>
+                      </td>
+                      <td class="text-end" [class.text-danger]="(day.errors ?? 0) > 0">{{ day.errors }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <h6 class="fw-semibold">{{ '::Metrics:RecentErrors' | abpLocalization }}</h6>
+            @if (m.recentErrors?.length) {
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" data-test="metrics-recent-errors">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ '::Metrics:Date' | abpLocalization }}</th>
+                      <th scope="col">{{ '::Metrics:Type' | abpLocalization }}</th>
+                      <th scope="col">{{ '::Metrics:Result' | abpLocalization }}</th>
+                      <th scope="col" class="text-end">{{ '::Metrics:HttpStatus' | abpLocalization }}</th>
+                      <th scope="col" class="text-end">{{ '::Metrics:Duration' | abpLocalization }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (error of m.recentErrors; track $index) {
+                      <tr data-test="metrics-recent-error">
+                        <td class="text-nowrap">{{ error.creationTime | date: 'dd/MM HH:mm:ss' }}</td>
+                        <td>{{ typeKey(error.type) | abpLocalization }}</td>
+                        <td>{{ resultKey(error.result) | abpLocalization }}</td>
+                        <td class="text-end">{{ error.httpStatusCode ?? '—' }}</td>
+                        <td class="text-end">{{ error.durationMs }} ms</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="text-muted fst-italic small mb-0" data-test="metrics-no-errors">
+                {{ '::Metrics:NoRecentErrors' | abpLocalization }}
+              </p>
+            }
+          }
+        }
+      }
+    }
+  </div>
+</div>

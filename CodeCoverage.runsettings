@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cobertura de líneas de las pruebas unitarias (Guía de Continuidad, sección 4).
+  Mide sólo el código propio de Domain y Application; excluye DTOs, migraciones, código
+  generado y clases de configuración o arranque. Los comandos para medirla están en el README.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage">
+        <Configuration>
+          <CodeCoverage>
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*SmartPantry\.Domain\.dll$</ModulePath>
+                <ModulePath>.*SmartPantry\.Application\.dll$</ModulePath>
+              </Include>
+            </ModulePaths>
+            <IncludeTestAssembly>False</IncludeTestAssembly>
+            <Sources>
+              <Exclude>
+                <!-- DTOs y migraciones -->
+                <Source>.*Dto\.cs$</Source>
+                <Source>.*[\\/]Migrations[\\/].*</Source>
+                <!-- Código generado -->
+                <Source>.*[\\/]obj[\\/].*</Source>
+                <Source>.*AssemblyInfo\.cs$</Source>
+                <!-- Configuración y arranque -->
+                <Source>.*Module\.cs$</Source>
+                <Source>.*DataSeedContributor\.cs$</Source>
+                <Source>.*DbMigrationService\.cs$</Source>
+                <Source>.*SchemaMigrator\.cs$</Source>
+                <Source>.*SettingDefinitionProvider\.cs$</Source>
+              </Exclude>
+            </Sources>
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
