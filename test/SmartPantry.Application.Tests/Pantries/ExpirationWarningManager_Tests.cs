@@ -3,7 +3,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Shouldly;
 using SmartPantry.Products;
+using Microsoft.Extensions.DependencyInjection;
+using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Threading;
 using Xunit;
 using Volo.Abp.Modularity;
 
@@ -155,6 +159,46 @@ public abstract class ExpirationWarningManager_Tests<TStartupModule> : SmartPant
     private Task<Pantry> GetPantryOfItemAsync(Guid itemId)
     {
         return _pantryRepository.GetAsync(p => p.Items.Any(i => i.Id == itemId));
+    }
+
+    // RF-15 y Guía de Continuidad: ejecutar dos veces el worker real, con el "hoy" de Argentina.
+    [Fact]
+    public async Task Should_Not_Duplicate_Warnings_When_The_Worker_Runs_Twice()
+    {
+        var today = ArgentinaCalendar.GetToday(DateTime.UtcNow);
+        var expiringItem = await CreateItemAsync(today.AddDays(1));
+        var laterItem = await CreateItemAsync(today.AddDays(ExpirationWarningConsts.ThresholdDays + 5));
+        var worker = new RunnableExpirationWarningWorker(
+            GetRequiredService<AbpAsyncTimer>(),
+            GetRequiredService<IServiceScopeFactory>())
+        {
+            LazyServiceProvider = GetRequiredService<IAbpLazyServiceProvider>(),
+            ServiceProvider = ServiceProvider
+        };
+
+        await worker.RunOnceAsync(ServiceProvider);
+        await worker.RunOnceAsync(ServiceProvider);
+
+        var warnings = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync());
+        warnings.Count.ShouldBe(1);
+        warnings[0].PantryItemId.ShouldBe(expiringItem);
+        warnings[0].IsActive.ShouldBeTrue();
+        (await GetWarningAsync(laterItem)).ShouldBeNull();
+    }
+
+    // Expone una ejecución del worker sin esperar su temporizador. Se crea a mano: no entra en el contenedor.
+    [DisableConventionalRegistration]
+    private sealed class RunnableExpirationWarningWorker : ExpirationWarningWorker
+    {
+        public RunnableExpirationWarningWorker(AbpAsyncTimer timer, IServiceScopeFactory serviceScopeFactory)
+            : base(timer, serviceScopeFactory)
+        {
+        }
+
+        public Task RunOnceAsync(IServiceProvider serviceProvider)
+        {
+            return DoWorkAsync(new PeriodicBackgroundWorkerContext(serviceProvider));
+        }
     }
 
     private Task<PantryItemWarning?> GetWarningAsync(Guid itemId)
