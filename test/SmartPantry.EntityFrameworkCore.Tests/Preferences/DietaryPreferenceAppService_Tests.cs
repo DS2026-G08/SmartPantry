@@ -255,7 +255,60 @@ public class DietaryPreferenceAppService_Tests : SmartPantryEntityFrameworkCoreT
         (await WithUnitOfWorkAsync(() => _warningRepository.CountAsync())).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task Should_Evaluate_The_Product_When_Saving_It()
+    {
+        const string barcode = "7790580000024";
+        CatalogReturns(new ExternalProductDto
+        {
+            Barcode = barcode,
+            Name = "Galletitas de agua",
+            Ingredients = "Harina de trigo, grasa vacuna, sal",
+            AllergenTags = new() { "en:gluten" }
+        });
+        var products = GetRequiredService<IProductAppService>();
+        var input = new SaveExternalProductDto { Barcode = barcode };
+        await SavePreferencesAsync(new[] { "en:gluten" }, Array.Empty<string>());
+
+        // RF-12 "al guardar": se compara lo que quedó guardado con las preferencias del usuario.
+        var saved = await products.SaveFromExternalAsync(input);
+        saved.Preferences!.Status.ShouldBe(PreferenceEvaluationStatus.Match);
+        saved.Preferences.MatchedAllergens.ShouldBe(new[] { "en:gluten" });
+
+        // Si ya estaba guardado, también se evalúa, con las preferencias de ese momento.
+        await SavePreferencesAsync(new[] { "en:milk" }, Array.Empty<string>());
+        (await products.SaveFromExternalAsync(input)).Preferences!.Status
+            .ShouldBe(PreferenceEvaluationStatus.NoMatch);
+
+        // Con las alertas apagadas no se evalúa. Guardar no crea advertencias: eso pasa al agregar.
+        await SavePreferencesAsync(new[] { "en:gluten" }, Array.Empty<string>(), showAlerts: false);
+        (await products.SaveFromExternalAsync(input)).Preferences.ShouldBeNull();
+        (await WithUnitOfWorkAsync(() => _warningRepository.CountAsync())).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Should_Report_Not_Verifiable_When_The_Saved_Product_Has_No_Allergen_Data()
+    {
+        const string barcode = "7790580000031";
+        CatalogReturns(new ExternalProductDto { Barcode = barcode, Name = "Producto sin datos" });
+        await SavePreferencesAsync(new[] { "en:milk" }, Array.Empty<string>());
+
+        var saved = await GetRequiredService<IProductAppService>()
+            .SaveFromExternalAsync(new SaveExternalProductDto { Barcode = barcode });
+
+        // Regla 2: si faltan datos, el resultado es "no verificable", no "sin coincidencias".
+        saved.Preferences!.Status.ShouldBe(PreferenceEvaluationStatus.NotVerifiable);
+        saved.Preferences.MissingAllergens.ShouldBeTrue();
+    }
+
     // ---------- Ayudas ----------
+
+    private void CatalogReturns(ExternalProductDto product)
+    {
+        GetRequiredService<IExternalProductCatalogClient>()
+            .GetByBarcodeAsync(product.Barcode)
+            .Returns(Task.FromResult<ExternalProductDto?>(product));
+    }
 
     private Task<DietaryPreferenceDto> SavePreferencesAsync(
         IEnumerable<string> allergens,
