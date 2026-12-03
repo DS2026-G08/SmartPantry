@@ -4,5 +4,5 @@ import * as Pantries from './pantries';
 import * as Preferences from './preferences';
 import * as ProductNotes from './product-notes';
 import * as Products from './products';
-import * as Shared from './shared';
-export { ExternalProducts, IntegrationMetrics, Pantries, Preferences, ProductNotes, Products, Shared };
+import * as ProfilePhotos from './profile-photos';
+export { ExternalProducts, IntegrationMetrics, Pantries, Preferences, ProductNotes, Products, ProfilePhotos };

@@ -1,4 +1,5 @@
 import type { EntityDto } from '@abp/ng.core';
+import type { PreferenceEvaluationDto } from '../preferences/models';
 
 export interface CreateProductDto {
   name: string;
@@ -21,6 +22,10 @@ export interface ProductDto extends EntityDto<string> {
 export interface SaveExternalProductDto {
   barcode: string;
   name?: string | null;
+}
+
+export interface SavedProductDto extends ProductDto {
+  preferences?: PreferenceEvaluationDto | null;
 }
 
 export interface UpdateProductDto {

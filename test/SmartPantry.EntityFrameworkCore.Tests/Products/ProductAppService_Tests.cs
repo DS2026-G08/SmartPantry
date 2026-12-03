@@ -4,6 +4,7 @@ using SmartPantry.EntityFrameworkCore;
 using SmartPantry.ExternalProducts;
 using SmartPantry.Pantries;
 using SmartPantry.Permissions;
+using SmartPantry.Preferences;
 using Volo.Abp;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.DependencyInjection;
@@ -286,7 +287,8 @@ public class ProductAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
         var service = new PolicyProbe(
             Substitute.For<IRepository<Product, Guid>>(),
             Substitute.For<IExternalProductCatalogClient>(),
-            Substitute.For<IRepository<Pantry, Guid>>());
+            Substitute.For<IRepository<Pantry, Guid>>(),
+            Substitute.For<IPreferenceEvaluator>());
 
         service.Update.ShouldBe(SmartPantryPermissions.Products.Edit);
         service.Delete.ShouldBe(SmartPantryPermissions.Products.Delete);
@@ -323,8 +325,9 @@ public class ProductAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
         public PolicyProbe(
             IRepository<Product, Guid> repository,
             IExternalProductCatalogClient catalogClient,
-            IRepository<Pantry, Guid> pantryRepository)
-            : base(repository, catalogClient, pantryRepository)
+            IRepository<Pantry, Guid> pantryRepository,
+            IPreferenceEvaluator preferenceEvaluator)
+            : base(repository, catalogClient, pantryRepository, preferenceEvaluator)
         {
         }
 

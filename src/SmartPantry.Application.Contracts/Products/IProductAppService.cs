@@ -15,7 +15,8 @@ public interface IProductAppService :
 {
     /// <summary>
     /// RF-08: guarda un producto del catálogo externo. Si ya hay un producto con ese código,
-    /// lo devuelve sin crear otro (la operación se puede repetir sin duplicar).
+    /// lo devuelve sin crear otro (la operación se puede repetir sin duplicar). También devuelve la
+    /// comparación con las preferencias del usuario actual (RF-12).
     /// </summary>
-    Task<ProductDto> SaveFromExternalAsync(SaveExternalProductDto input);
+    Task<SavedProductDto> SaveFromExternalAsync(SaveExternalProductDto input);
 }

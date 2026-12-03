@@ -1,4 +1,4 @@
-import type { CreateProductDto, ProductDto, SaveExternalProductDto, UpdateProductDto } from './models';
+import type { CreateProductDto, ProductDto, SaveExternalProductDto, SavedProductDto, UpdateProductDto } from './models';
 import { RestService, Rest } from '@abp/ng.core';
 import type { PagedAndSortedResultRequestDto, PagedResultDto } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
@@ -49,7 +49,7 @@ export class ProductService {
   
 
   saveFromExternal = (input: SaveExternalProductDto, config?: Partial<Rest.Config>) =>
-    this.restService.request<any, ProductDto>({
+    this.restService.request<any, SavedProductDto>({
       method: 'POST',
       headers: { Accept: 'application/json' },
       url: '/api/app/product/save-from-external',
