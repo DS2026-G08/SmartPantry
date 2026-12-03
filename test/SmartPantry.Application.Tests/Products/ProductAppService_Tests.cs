@@ -1,6 +1,5 @@
 ﻿using NSubstitute;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.ExternalProducts;
 using SmartPantry.Pantries;
 using SmartPantry.Permissions;
@@ -15,14 +14,16 @@ using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.Products;
 
-public class ProductAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class ProductAppService_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     private readonly IProductAppService _productAppService;
 
-    public ProductAppService_Tests()
+    protected ProductAppService_Tests()
     {
         _productAppService = GetRequiredService<IProductAppService>();
     }

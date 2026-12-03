@@ -5,7 +5,6 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using NSubstitute;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.ExternalProducts;
 using SmartPantry.Pantries;
 using SmartPantry.Products;
@@ -13,12 +12,14 @@ using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Security.Claims;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.Preferences;
 
 // Parte 2: preferencias (RF-03) y advertencias (RF-12). Las pruebas usan AlwaysAllowAuthorizationService:
 // comprueban que cada usuario sólo ve lo suyo, no el 401 sin token (se verifica desde Swagger).
-public class DietaryPreferenceAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class DietaryPreferenceAppService_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     // Usuario de FakeCurrentPrincipalAccessor
     private static readonly Guid CurrentUserId = Guid.Parse("2e701e62-0953-4dd3-910b-dc6cc93ccb0d");
@@ -30,7 +31,7 @@ public class DietaryPreferenceAppService_Tests : SmartPantryEntityFrameworkCoreT
     private readonly IRepository<PreferenceWarning, Guid> _warningRepository;
     private readonly ICurrentPrincipalAccessor _principalAccessor;
 
-    public DietaryPreferenceAppService_Tests()
+    protected DietaryPreferenceAppService_Tests()
     {
         _preferenceAppService = GetRequiredService<IDietaryPreferenceAppService>();
         _pantryItemAppService = GetRequiredService<IPantryItemAppService>();

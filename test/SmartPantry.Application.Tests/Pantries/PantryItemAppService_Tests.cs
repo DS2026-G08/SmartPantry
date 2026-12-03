@@ -2,18 +2,19 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.Products;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Validation;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.Pantries;
 
 // Las pruebas usan AlwaysAllowAuthorizationService: comprueban el filtro por propietario del
 // servicio, no el acceso HTTP (401 sin token se verifica desde Swagger).
-public class PantryItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class PantryItemAppService_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     // Usuario de FakeCurrentPrincipalAccessor
     private static readonly Guid CurrentUserId = Guid.Parse("2e701e62-0953-4dd3-910b-dc6cc93ccb0d");
@@ -24,7 +25,7 @@ public class PantryItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
     private readonly IRepository<Pantry, Guid> _pantryRepository;
     private readonly IRepository<Product, Guid> _productRepository;
 
-    public PantryItemAppService_Tests()
+    protected PantryItemAppService_Tests()
     {
         _pantryItemAppService = GetRequiredService<IPantryItemAppService>();
         _pantryRepository = GetRequiredService<IRepository<Pantry, Guid>>();

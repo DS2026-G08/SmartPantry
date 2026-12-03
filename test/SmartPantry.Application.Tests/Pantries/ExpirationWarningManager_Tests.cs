@@ -1,26 +1,30 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.Products;
+using Microsoft.Extensions.DependencyInjection;
+using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Threading;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.Pantries;
 
-public class ExpirationWarningManager_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class ExpirationWarningManager_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     // Fecha controlada: las pruebas no dependen del reloj ni del temporizador del worker.
-    private static readonly DateOnly Today = new(2026, 10, 21);
+    protected static readonly DateOnly Today = new(2026, 10, 21);
 
     private readonly ExpirationWarningManager _manager;
     private readonly IRepository<Pantry, Guid> _pantryRepository;
     private readonly IRepository<Product, Guid> _productRepository;
-    private readonly IRepository<PantryItemWarning, Guid> _warningRepository;
+    protected readonly IRepository<PantryItemWarning, Guid> _warningRepository;
 
-    public ExpirationWarningManager_Tests()
+    protected ExpirationWarningManager_Tests()
     {
         _manager = GetRequiredService<ExpirationWarningManager>();
         _pantryRepository = GetRequiredService<IRepository<Pantry, Guid>>();
@@ -116,32 +120,13 @@ public class ExpirationWarningManager_Tests : SmartPantryEntityFrameworkCoreTest
         (await GetWarningAsync(itemWithoutDate)).ShouldNotBeNull().IsActive.ShouldBeFalse();
     }
 
-    [Fact]
-    public async Task Should_Reject_A_Second_Warning_For_The_Same_Item_And_Type()
-    {
-        // Simula una ejecución cercana que no vio la advertencia ya guardada por otra:
-        // el índice único de la base impide el duplicado.
-        var itemId = await CreateItemAsync(Today.AddDays(1));
-        await ProcessAsync();
-
-        await Should.ThrowAsync<DbUpdateException>(async () =>
-        {
-            await WithUnitOfWorkAsync(() => _warningRepository.InsertAsync(
-                new PantryItemWarning(Guid.NewGuid(), itemId, PantryItemWarningType.Expiration, Today.AddDays(1)),
-                autoSave: true));
-        });
-
-        var warnings = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync(w => w.PantryItemId == itemId));
-        warnings.Count.ShouldBe(1);
-    }
-
-    private Task<ExpirationWarningProcessResult> ProcessAsync()
+    protected Task<ExpirationWarningProcessResult> ProcessAsync()
     {
         return WithUnitOfWorkAsync(() => _manager.ProcessAsync(Today));
     }
 
     // Cada ítem queda en una despensa de un propietario distinto: el proceso no depende del usuario actual.
-    private Task<Guid> CreateItemAsync(DateOnly? expirationDate, bool consumed = false)
+    protected Task<Guid> CreateItemAsync(DateOnly? expirationDate, bool consumed = false)
     {
         return WithUnitOfWorkAsync(async () =>
         {
@@ -174,6 +159,46 @@ public class ExpirationWarningManager_Tests : SmartPantryEntityFrameworkCoreTest
     private Task<Pantry> GetPantryOfItemAsync(Guid itemId)
     {
         return _pantryRepository.GetAsync(p => p.Items.Any(i => i.Id == itemId));
+    }
+
+    // RF-15 y Guía de Continuidad: ejecutar dos veces el worker real, con el "hoy" de Argentina.
+    [Fact]
+    public async Task Should_Not_Duplicate_Warnings_When_The_Worker_Runs_Twice()
+    {
+        var today = ArgentinaCalendar.GetToday(DateTime.UtcNow);
+        var expiringItem = await CreateItemAsync(today.AddDays(1));
+        var laterItem = await CreateItemAsync(today.AddDays(ExpirationWarningConsts.ThresholdDays + 5));
+        var worker = new RunnableExpirationWarningWorker(
+            GetRequiredService<AbpAsyncTimer>(),
+            GetRequiredService<IServiceScopeFactory>())
+        {
+            LazyServiceProvider = GetRequiredService<IAbpLazyServiceProvider>(),
+            ServiceProvider = ServiceProvider
+        };
+
+        await worker.RunOnceAsync(ServiceProvider);
+        await worker.RunOnceAsync(ServiceProvider);
+
+        var warnings = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync());
+        warnings.Count.ShouldBe(1);
+        warnings[0].PantryItemId.ShouldBe(expiringItem);
+        warnings[0].IsActive.ShouldBeTrue();
+        (await GetWarningAsync(laterItem)).ShouldBeNull();
+    }
+
+    // Expone una ejecución del worker sin esperar su temporizador. Se crea a mano: no entra en el contenedor.
+    [DisableConventionalRegistration]
+    private sealed class RunnableExpirationWarningWorker : ExpirationWarningWorker
+    {
+        public RunnableExpirationWarningWorker(AbpAsyncTimer timer, IServiceScopeFactory serviceScopeFactory)
+            : base(timer, serviceScopeFactory)
+        {
+        }
+
+        public Task RunOnceAsync(IServiceProvider serviceProvider)
+        {
+            return DoWorkAsync(new PeriodicBackgroundWorkerContext(serviceProvider));
+        }
     }
 
     private Task<PantryItemWarning?> GetWarningAsync(Guid itemId)

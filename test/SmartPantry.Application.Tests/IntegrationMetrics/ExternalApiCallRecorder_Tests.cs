@@ -1,21 +1,22 @@
 using System;
 using System.Threading.Tasks;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Uow;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.IntegrationMetrics;
 
 // Parte 5 (HU-05): registro de las llamadas a Open Food Facts.
-public class ExternalApiCallRecorder_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class ExternalApiCallRecorder_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     private readonly IExternalApiCallRecorder _recorder;
     private readonly IRepository<ExternalApiCall, Guid> _callRepository;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
 
-    public ExternalApiCallRecorder_Tests()
+    protected ExternalApiCallRecorder_Tests()
     {
         _recorder = GetRequiredService<IExternalApiCallRecorder>();
         _callRepository = GetRequiredService<IRepository<ExternalApiCall, Guid>>();
