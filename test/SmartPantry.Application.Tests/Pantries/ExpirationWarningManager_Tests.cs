@@ -1,26 +1,26 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.Products;
 using Volo.Abp.Domain.Repositories;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.Pantries;
 
-public class ExpirationWarningManager_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class ExpirationWarningManager_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     // Fecha controlada: las pruebas no dependen del reloj ni del temporizador del worker.
-    private static readonly DateOnly Today = new(2026, 10, 21);
+    protected static readonly DateOnly Today = new(2026, 10, 21);
 
     private readonly ExpirationWarningManager _manager;
     private readonly IRepository<Pantry, Guid> _pantryRepository;
     private readonly IRepository<Product, Guid> _productRepository;
-    private readonly IRepository<PantryItemWarning, Guid> _warningRepository;
+    protected readonly IRepository<PantryItemWarning, Guid> _warningRepository;
 
-    public ExpirationWarningManager_Tests()
+    protected ExpirationWarningManager_Tests()
     {
         _manager = GetRequiredService<ExpirationWarningManager>();
         _pantryRepository = GetRequiredService<IRepository<Pantry, Guid>>();
@@ -116,32 +116,13 @@ public class ExpirationWarningManager_Tests : SmartPantryEntityFrameworkCoreTest
         (await GetWarningAsync(itemWithoutDate)).ShouldNotBeNull().IsActive.ShouldBeFalse();
     }
 
-    [Fact]
-    public async Task Should_Reject_A_Second_Warning_For_The_Same_Item_And_Type()
-    {
-        // Simula una ejecución cercana que no vio la advertencia ya guardada por otra:
-        // el índice único de la base impide el duplicado.
-        var itemId = await CreateItemAsync(Today.AddDays(1));
-        await ProcessAsync();
-
-        await Should.ThrowAsync<DbUpdateException>(async () =>
-        {
-            await WithUnitOfWorkAsync(() => _warningRepository.InsertAsync(
-                new PantryItemWarning(Guid.NewGuid(), itemId, PantryItemWarningType.Expiration, Today.AddDays(1)),
-                autoSave: true));
-        });
-
-        var warnings = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync(w => w.PantryItemId == itemId));
-        warnings.Count.ShouldBe(1);
-    }
-
-    private Task<ExpirationWarningProcessResult> ProcessAsync()
+    protected Task<ExpirationWarningProcessResult> ProcessAsync()
     {
         return WithUnitOfWorkAsync(() => _manager.ProcessAsync(Today));
     }
 
     // Cada ítem queda en una despensa de un propietario distinto: el proceso no depende del usuario actual.
-    private Task<Guid> CreateItemAsync(DateOnly? expirationDate, bool consumed = false)
+    protected Task<Guid> CreateItemAsync(DateOnly? expirationDate, bool consumed = false)
     {
         return WithUnitOfWorkAsync(async () =>
         {

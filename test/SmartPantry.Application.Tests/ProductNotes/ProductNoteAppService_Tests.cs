@@ -3,7 +3,6 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.Pantries;
 using SmartPantry.Products;
 using Volo.Abp.Domain.Entities;
@@ -11,12 +10,14 @@ using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.Validation;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.ProductNotes;
 
 // Parte 4: notas privadas (RF-14, HU-06, regla 3). Las pruebas usan AlwaysAllowAuthorizationService:
 // comprueban que cada usuario sólo ve y cambia lo suyo, no el 401 sin token (se verifica desde Swagger).
-public class ProductNoteAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class ProductNoteAppService_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     // Usuario de FakeCurrentPrincipalAccessor
     private static readonly Guid CurrentUserId = Guid.Parse("2e701e62-0953-4dd3-910b-dc6cc93ccb0d");
@@ -29,7 +30,7 @@ public class ProductNoteAppService_Tests : SmartPantryEntityFrameworkCoreTestBas
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly ICurrentPrincipalAccessor _principalAccessor;
 
-    public ProductNoteAppService_Tests()
+    protected ProductNoteAppService_Tests()
     {
         _noteAppService = GetRequiredService<IProductNoteAppService>();
         _pantryItemAppService = GetRequiredService<IPantryItemAppService>();

@@ -4,24 +4,25 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Shouldly;
-using SmartPantry.EntityFrameworkCore;
 using SmartPantry.Permissions;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Timing;
 using Xunit;
+using Volo.Abp.Modularity;
 
 namespace SmartPantry.IntegrationMetrics;
 
 // Parte 5 (HU-05): métricas de la integración con Open Food Facts.
 // Las pruebas usan AlwaysAllowAuthorizationService, así que no pueden comprobar el 403 de un usuario
 // estándar: se verifica qué permiso exige el servicio, y el 403 se prueba a mano.
-public class IntegrationMetricsAppService_Tests : SmartPantryEntityFrameworkCoreTestBase
+public abstract class IntegrationMetricsAppService_Tests<TStartupModule> : SmartPantryApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
 {
     private readonly IIntegrationMetricsAppService _metricsAppService;
     private readonly IRepository<ExternalApiCall, Guid> _callRepository;
     private readonly IClock _clock;
 
-    public IntegrationMetricsAppService_Tests()
+    protected IntegrationMetricsAppService_Tests()
     {
         _metricsAppService = GetRequiredService<IIntegrationMetricsAppService>();
         _callRepository = GetRequiredService<IRepository<ExternalApiCall, Guid>>();
