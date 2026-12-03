@@ -492,14 +492,32 @@ ORDER BY CreationTime DESC;
 |---|---|---|
 | Backend: restaurar | `dotnet restore ./SmartPantry.slnx` | |
 | Backend: compilar | `dotnet build ./SmartPantry.slnx --configuration Release --no-restore` | Sin errores |
-| Backend: probar | `dotnet test ./SmartPantry.slnx --configuration Release --no-build` | **194 pruebas en verde**: Domain 90, Application 23, EF Core 81 |
+| Backend: probar | `dotnet test ./SmartPantry.slnx --configuration Release --no-build` | **268 pruebas en verde**: Domain 90, Application 96, EF Core 82 |
 | Angular: compilar | `yarn build` (en `angular/`) | Build de producción OK |
 | Angular: probar | `yarn test --watch=false --browsers=ChromeHeadless` | **79 pruebas en verde** |
 
 **Qué cubre cada proyecto**
 - `SmartPantry.Domain.Tests`: reglas puras del dominio (vencimientos, calendario de Argentina, preferencias, notas, foto de perfil, métricas), sin base de datos.
-- `SmartPantry.Application.Tests`: AppServices que no necesitan base, como la consulta a Open Food Facts con el cliente reemplazado por un mock (NSubstitute). **Ninguna prueba depende de Internet.**
-- `SmartPantry.EntityFrameworkCore.Tests`: AppServices y repositorios contra una base SQLite en memoria: propiedad de los datos, aislamiento entre usuarios, índices únicos y métricas. `Security/Authorization_Tests` usa la **autorización real de ABP** (el resto usa `AlwaysAllowAuthorization`) para comprobar el rechazo del acceso anónimo (401), el de un usuario común a las métricas (403) y el acceso del rol admin.
+- `SmartPantry.Application.Tests`: **pruebas unitarias** de los AppServices y Domain Services, sin base de datos. La consulta a Open Food Facts usa el cliente reemplazado por un mock (NSubstitute) y el resto usa `InMemoryRepository`, un repositorio en memoria. **Ninguna prueba depende de Internet.**
+- `SmartPantry.EntityFrameworkCore.Tests`: **pruebas de integración**: AppServices y repositorios contra una base SQLite en memoria: propiedad de los datos, aislamiento entre usuarios, índices únicos y métricas. `Security/Authorization_Tests` usa la **autorización real de ABP** (el resto usa `AlwaysAllowAuthorization`) para comprobar el rechazo del acceso anónimo (401), el de un usuario común a las métricas (403) y el acceso del rol admin.
 - Angular: cada pantalla tiene su spec (Jasmine + Karma), con los proxies reemplazados por mocks.
+
+**Las mismas pruebas, como unitarias y como integración.** Las pruebas de los AppServices están escritas una sola vez, como clases abstractas en `Application.Tests` (el patrón de `SampleAppServiceTests` de la plantilla de ABP), y corren dos veces:
+- `InMemory*_Tests` (en `Application.Tests`): con `SmartPantryApplicationUnitTestModule` y repositorios en memoria. Prueban las reglas y los casos de uso sin base de datos.
+- `EfCore*_Tests` (en `EntityFrameworkCore.Tests`): con EF Core y SQLite. Comprueban además que el mapeo, las consultas y las restricciones de la base funcionan.
+- Lo que sólo puede probar la base, como el rechazo de una advertencia duplicada por el índice único, queda únicamente en `EfCore*_Tests`.
+
+### 📈 Cobertura de las pruebas unitarias
+
+La Guía de Continuidad pide al menos **70 % de cobertura de líneas** del código propio de Domain y Application con las pruebas unitarias. Resultado actual: **96,2 %** (1.332 de 1.385 líneas).
+
+`CodeCoverage.runsettings` (en la raíz) incluye sólo `SmartPantry.Domain` y `SmartPantry.Application` y excluye DTOs, migraciones, código generado y clases de configuración o arranque. Para medir:
+
+```bash
+dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+```
+
+Cada comando deja un `TestResults/<id>/*.cobertura.xml`. El total se calcula consolidando los dos informes, sin promediar: por cada archivo se cuenta una línea como cubierta si la ejecuta alguna de las dos corridas, y la cobertura es `100 × líneas cubiertas / líneas válidas`.
 
 **CI (`.github/workflows/ci.yml`):** corre en cada push a `main` y `feature/*`, y en cada PR a `main`, `stg` y `prod` (el PR final de la entrega va a `prod`). Tiene dos trabajos en paralelo: `build-backend` (.NET 10: compilar y probar) y `build-frontend` (Node 24: instalar, compilar y probar Angular). Los background workers están desactivados en las pruebas, así que la CI no espera a la tarea periódica.
