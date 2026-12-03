@@ -235,6 +235,30 @@ describe('ProductDetailComponent', () => {
     expect(toaster.success).toHaveBeenCalledWith('::Product:AddedToPantry');
   });
 
+  it('muestra la evaluación de preferencias que devuelve el servidor al guardar (RF-12)', () => {
+    externalProductService.getByBarcode.and.returnValue(
+      of({ ...milk, preferences: { status: PreferenceEvaluationStatus.NoMatch } }),
+    );
+    productService.saveFromExternal.and.returnValue(
+      of({
+        id: 'product-1',
+        name: 'Leche entera',
+        allergens: ['en:milk'],
+        preferences: { status: PreferenceEvaluationStatus.Match, matchedAllergens: ['en:milk'] },
+      }),
+    );
+    pantryItemService.create.and.returnValue(
+      of({ id: 'item-1', productId: 'product-1', productName: 'Leche entera', status: PantryItemStatus.Active }),
+    );
+    setup();
+
+    component.openAddToPantry();
+    component.addToPantry();
+
+    expect(component.preferences()?.status).toBe(PreferenceEvaluationStatus.Match);
+    expect(component.preferenceMatches().length).toBe(1);
+  });
+
   it('pide el nombre si el catálogo no lo informa y no llama al servidor sin él', () => {
     externalProductService.getByBarcode.and.returnValue(
       of({ status: ExternalProductLookupStatus.Found, barcode, name: null, allergens: [] }),

@@ -190,6 +190,7 @@ Cubre **RF-03** y **RF-12** (HU-01, HU-04): cada usuario declara los alérgenos 
 
 **Cuándo se evalúa**
 - **Al abrir el detalle:** se calcula en el momento con los mismos datos que se muestran, y **no se guarda**, porque el producto puede no estar en la despensa.
+- **Al guardar un producto en el catálogo:** `SaveFromExternalAsync` devuelve, junto con el producto, la comparación de lo que quedó guardado con las preferencias del usuario. Tampoco se guarda: la advertencia se crea al agregarlo a la despensa.
 - **Al agregar a la despensa:** se guarda la advertencia del ítem nuevo.
 - **Al guardar las preferencias:** se recalculan las advertencias de todos los ítems del usuario. Los consumidos quedan sin advertencia activa.
 - **Al consumir un ítem:** su advertencia se desactiva.
@@ -491,14 +492,14 @@ ORDER BY CreationTime DESC;
 |---|---|---|
 | Backend: restaurar | `dotnet restore ./SmartPantry.slnx` | |
 | Backend: compilar | `dotnet build ./SmartPantry.slnx --configuration Release --no-restore` | Sin errores |
-| Backend: probar | `dotnet test ./SmartPantry.slnx --configuration Release --no-build` | **187 pruebas en verde**: Domain 90, Application 23, EF Core 74 |
+| Backend: probar | `dotnet test ./SmartPantry.slnx --configuration Release --no-build` | **194 pruebas en verde**: Domain 90, Application 23, EF Core 81 |
 | Angular: compilar | `yarn build` (en `angular/`) | Build de producción OK |
-| Angular: probar | `yarn test --watch=false --browsers=ChromeHeadless` | **78 pruebas en verde** |
+| Angular: probar | `yarn test --watch=false --browsers=ChromeHeadless` | **79 pruebas en verde** |
 
 **Qué cubre cada proyecto**
 - `SmartPantry.Domain.Tests`: reglas puras del dominio (vencimientos, calendario de Argentina, preferencias, notas, foto de perfil, métricas), sin base de datos.
 - `SmartPantry.Application.Tests`: AppServices que no necesitan base, como la consulta a Open Food Facts con el cliente reemplazado por un mock (NSubstitute). **Ninguna prueba depende de Internet.**
-- `SmartPantry.EntityFrameworkCore.Tests`: AppServices y repositorios contra una base SQLite en memoria: propiedad de los datos, aislamiento entre usuarios, índices únicos y métricas.
+- `SmartPantry.EntityFrameworkCore.Tests`: AppServices y repositorios contra una base SQLite en memoria: propiedad de los datos, aislamiento entre usuarios, índices únicos y métricas. `Security/Authorization_Tests` usa la **autorización real de ABP** (el resto usa `AlwaysAllowAuthorization`) para comprobar el rechazo del acceso anónimo (401), el de un usuario común a las métricas (403) y el acceso del rol admin.
 - Angular: cada pantalla tiene su spec (Jasmine + Karma), con los proxies reemplazados por mocks.
 
-**CI (`.github/workflows/ci.yml`):** corre en cada push a `main` y `feature/*`, y en cada PR a `main` y `stg`. Tiene dos trabajos en paralelo: `build-backend` (.NET 10: compilar y probar) y `build-frontend` (Node 24: instalar, compilar y probar Angular). Los background workers están desactivados en las pruebas, así que la CI no espera a la tarea periódica.
+**CI (`.github/workflows/ci.yml`):** corre en cada push a `main` y `feature/*`, y en cada PR a `main`, `stg` y `prod` (el PR final de la entrega va a `prod`). Tiene dos trabajos en paralelo: `build-backend` (.NET 10: compilar y probar) y `build-frontend` (Node 24: instalar, compilar y probar Angular). Los background workers están desactivados en las pruebas, así que la CI no espera a la tarea periódica.

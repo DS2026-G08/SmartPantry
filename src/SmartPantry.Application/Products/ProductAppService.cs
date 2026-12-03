@@ -6,6 +6,7 @@ using SmartPantry.ExternalProducts;
 using SmartPantry.Localization;
 using SmartPantry.Pantries;
 using SmartPantry.Permissions;
+using SmartPantry.Preferences;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
@@ -29,15 +30,18 @@ public class ProductAppService :
 {
     private readonly IExternalProductCatalogClient _catalogClient;
     private readonly IRepository<Pantry, Guid> _pantryRepository;
+    private readonly IPreferenceEvaluator _preferenceEvaluator;
 
     public ProductAppService(
         IRepository<Product, Guid> repository,
         IExternalProductCatalogClient catalogClient,
-        IRepository<Pantry, Guid> pantryRepository)
+        IRepository<Pantry, Guid> pantryRepository,
+        IPreferenceEvaluator preferenceEvaluator)
         : base(repository)
     {
         _catalogClient = catalogClient;
         _pantryRepository = pantryRepository;
+        _preferenceEvaluator = preferenceEvaluator;
         LocalizationResource = typeof(SmartPantryResource);
 
         // Consultar y dar de alta: cualquier usuario autenticado (lo exige [Authorize] de la clase).
@@ -45,7 +49,7 @@ public class ProductAppService :
         DeletePolicyName = SmartPantryPermissions.Products.Delete;
     }
 
-    public async Task<ProductDto> SaveFromExternalAsync(SaveExternalProductDto input)
+    public async Task<SavedProductDto> SaveFromExternalAsync(SaveExternalProductDto input)
     {
         var barcode = input.Barcode.Trim();
 
@@ -53,7 +57,7 @@ public class ProductAppService :
         var existing = await Repository.FirstOrDefaultAsync(p => p.Barcode == barcode);
         if (existing != null)
         {
-            return await MapToGetOutputDtoAsync(existing);
+            return await ToSavedDtoAsync(existing);
         }
 
         ExternalProductDto? external;
@@ -91,7 +95,16 @@ public class ProductAppService :
             external.NovaGroup);
 
         await Repository.InsertAsync(product, autoSave: true);
-        return await MapToGetOutputDtoAsync(product);
+        return await ToSavedDtoAsync(product);
+    }
+
+    // RF-12 "al guardar": se compara lo que quedó guardado con las preferencias del usuario actual,
+    // con el mismo criterio que al abrir el detalle o al agregar a la despensa.
+    private async Task<SavedProductDto> ToSavedDtoAsync(Product product)
+    {
+        var dto = ProductMapping.ToDto<SavedProductDto>(product);
+        dto.Preferences = await _preferenceEvaluator.EvaluateForCurrentUserAsync(dto.Allergens, dto.Ingredients);
+        return dto;
     }
 
     // CREAR (adaptado): en vez de mapear el DTO a la entidad automáticamente,

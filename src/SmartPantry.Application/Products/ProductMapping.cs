@@ -7,7 +7,14 @@ public static class ProductMapping
 {
     public static ProductDto ToDto(Product product)
     {
-        return new ProductDto
+        return ToDto<ProductDto>(product);
+    }
+
+    /// <summary>Lo usan también los DTO que extienden a <see cref="ProductDto"/>, como <see cref="SavedProductDto"/>.</summary>
+    public static T ToDto<T>(Product product)
+        where T : ProductDto, new()
+    {
+        return new T
         {
             Id = product.Id,
             Name = product.Name,

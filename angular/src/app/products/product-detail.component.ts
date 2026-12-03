@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgbDatepickerModule, NgbDateStruct } from '@ng-bootstrap/ng-bootstrap';
 import { NgxValidateCoreModule } from '@ngx-validate/core';
-import { catchError, EMPTY, finalize, switchMap } from 'rxjs';
+import { catchError, EMPTY, finalize, switchMap, tap } from 'rxjs';
 import { LocalizationPipe } from '@abp/ng.core';
 import { ButtonComponent, ModalCloseDirective, ModalComponent, ToasterService } from '@abp/ng.theme.shared';
 import {
@@ -151,6 +151,11 @@ export class ProductDetailComponent {
     this.productService
       .saveFromExternal({ barcode: this.barcode(), name: this.needsName ? name?.trim() || null : null })
       .pipe(
+        // RF-12 "al guardar": el servidor vuelve a comparar el producto guardado con las preferencias.
+        tap(saved => {
+          this.preferences.set(saved.preferences ?? null);
+          this.preferenceMatches.set(preferenceMatches(saved.preferences));
+        }),
         switchMap(saved =>
           this.pantryItemService.create({
             productId: saved.id!,
